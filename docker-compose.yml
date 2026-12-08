@@ -1,0 +1,43 @@
+services:
+  manager:
+    build:
+      context: .
+      dockerfile: deploy/manager.Dockerfile
+    image: ${MCPACK_IMAGE:-a757814283/mcpackupdater:latest}
+    environment:
+      ASPNETCORE_URLS: http://0.0.0.0:8080
+      MCPACK_OVERRIDES_ROOT: /data/overrides
+      MCPACK_STATE_ROOT: /data/state
+      MCPACK_PUBLIC_PREFIX: /overrides
+      MCPACK_ADMIN_USERNAME: ${MCPACK_ADMIN_USERNAME:-admin}
+      MCPACK_ADMIN_PASSWORD: ${MCPACK_ADMIN_PASSWORD:?请在 .env 中设置 MCPACK_ADMIN_PASSWORD}
+      MCPACK_MAX_UPLOAD_BYTES: ${MCPACK_MAX_UPLOAD_BYTES:-8589934592}
+      MCPACK_MAX_EXTRACTED_BYTES: ${MCPACK_MAX_EXTRACTED_BYTES:-17179869184}
+      MCPACK_MAX_FILES: ${MCPACK_MAX_FILES:-100000}
+      MCPACK_HASH_CONCURRENCY: ${MCPACK_HASH_CONCURRENCY:-4}
+      MCPACK_INITIAL_VERSION: ${MCPACK_INITIAL_VERSION:-initial}
+    volumes:
+      - type: bind
+        source: ${MCPACK_OVERRIDES_DIR:-./data/overrides}
+        target: /data/overrides
+      - type: bind
+        source: ${MCPACK_STATE_DIR:-./data/state}
+        target: /data/state
+    restart: unless-stopped
+
+  web:
+    image: nginx:1.27-alpine
+    depends_on:
+      - manager
+    ports:
+      - "${MCPACK_HTTP_PORT:-8080}:80"
+    volumes:
+      - type: bind
+        source: ./deploy/nginx/default.conf
+        target: /etc/nginx/conf.d/default.conf
+        read_only: true
+      - type: bind
+        source: ${MCPACK_OVERRIDES_DIR:-./data/overrides}
+        target: /srv/overrides
+        read_only: true
+    restart: unless-stopped

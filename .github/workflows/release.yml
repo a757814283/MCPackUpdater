@@ -1,0 +1,48 @@
+name: Release
+
+on:
+  push:
+    tags: [ "v*" ]
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "9.0.x"
+
+      - name: Resolve version
+        shell: pwsh
+        run: |
+          $version = "${{ github.ref_name }}" -replace '^v', ''
+          Add-Content -Path $env:GITHUB_ENV -Value "VERSION=$version"
+
+      - name: Test
+        run: dotnet test .\tests\McPack.Core.Tests\McPack.Core.Tests.csproj --configuration Release
+
+      - name: Publish binaries
+        shell: pwsh
+        run: .\build\publish.ps1 -Version $env:VERSION
+
+      - name: Stage release assets
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release | Out-Null
+          Copy-Item dist\PackUp\PackUp.exe "release\PackUp-$env:VERSION-win-x64.exe"
+          Copy-Item dist\PackUp-minimal\PackUp.exe "release\PackUp-$env:VERSION-win-x64-minimal.exe"
+          Copy-Item dist\PackMan\PackMan.exe "release\PackMan-$env:VERSION-win-x64.exe"
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release/*.exe
+          generate_release_notes: true

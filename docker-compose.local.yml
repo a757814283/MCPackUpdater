@@ -1,0 +1,15 @@
+# Local fallback: no nginx container. The ASP.NET backend serves /overrides and /admin.
+# Use together with the main compose file:
+#   docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build
+services:
+  manager:
+    build:
+      context: .
+      dockerfile: deploy/manager-local.Dockerfile
+    image: mcpackupdater:local-net10
+    ports:
+      - "${MCPACK_HTTP_PORT:-8080}:8080"
+
+  web:
+    profiles:
+      - nginx

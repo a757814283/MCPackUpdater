@@ -1,0 +1,11 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- 正常构建为 net9.0；本地 Docker fallback 可传 McPackTargetFramework=net10.0。 -->
+    <TargetFramework Condition="'$(McPackTargetFramework)' == ''">net9.0</TargetFramework>
+    <TargetFramework Condition="'$(McPackTargetFramework)' != ''">$(McPackTargetFramework)</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>

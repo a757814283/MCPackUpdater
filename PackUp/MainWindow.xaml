@@ -1,0 +1,214 @@
+<Window x:Class="PackUp.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d"
+        Title="PackUp · 整合包更新"
+        Width="760"
+        Height="520"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterScreen"
+        Background="#F3F4F6"
+        FontFamily="Microsoft YaHei UI"
+        Loaded="Window_Loaded"
+        Closing="Window_Closing"
+        TextOptions.TextFormattingMode="Display">
+    <Window.Resources>
+        <SolidColorBrush x:Key="AccentBrush" Color="#16A34A" />
+        <SolidColorBrush x:Key="MutedTextBrush" Color="#6B7280" />
+
+        <Style TargetType="{x:Type Button}">
+            <Setter Property="MinHeight" Value="36" />
+            <Setter Property="Padding" Value="16,7" />
+            <Setter Property="Background" Value="White" />
+            <Setter Property="BorderBrush" Value="#D1D5DB" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Style.Triggers>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Opacity" Value="0.55" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="PrimaryButton"
+               TargetType="{x:Type Button}"
+               BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Background" Value="#16A34A" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="BorderBrush" Value="#15803D" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Border Background="#0F172A" Padding="28,20">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel>
+                    <TextBlock Text="整合包更新"
+                               Foreground="White"
+                               FontSize="25"
+                               FontWeight="SemiBold" />
+                    <TextBlock Text="只同步服务器清单中的文件，不主动清理存档和其他本地内容。"
+                               Foreground="#94A3B8"
+                               FontSize="13"
+                               Margin="0,6,0,0" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="1"
+                            Orientation="Horizontal"
+                            VerticalAlignment="Center">
+                    <Border VerticalAlignment="Center"
+                            BorderBrush="#334155"
+                            BorderThickness="1"
+                            CornerRadius="20"
+                            Padding="14,6">
+                        <TextBlock Text="PACKUP"
+                                   Foreground="#86EFAC"
+                                   FontSize="12"
+                                   FontWeight="SemiBold" />
+                    </Border>
+
+                    <Button x:Name="SettingsButton"
+                            Content="设置"
+                            Margin="10,0,0,0"
+                            MinHeight="32"
+                            Padding="14,5"
+                            Background="#1E293B"
+                            Foreground="#E2E8F0"
+                            BorderBrush="#334155"
+                            FontSize="12"
+                            ToolTip="修改 manifest 地址"
+                            Click="SettingsButton_Click" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="1" Margin="28,24,28,22">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <TextBlock x:Name="StatusText"
+                       Text="正在准备更新……"
+                       FontSize="22"
+                       FontWeight="SemiBold"
+                       Foreground="#111827" />
+
+            <TextBlock x:Name="DetailText"
+                       Grid.Row="1"
+                       Margin="0,10,0,0"
+                       MinHeight="40"
+                       FontSize="13"
+                       Foreground="{StaticResource MutedTextBrush}"
+                       TextWrapping="Wrap" />
+
+            <ProgressBar x:Name="WorkProgress"
+                         Grid.Row="2"
+                         Height="8"
+                         Margin="0,16,0,0"
+                         Minimum="0"
+                         Maximum="100"
+                         Value="0"
+                         IsIndeterminate="True"
+                         Foreground="{StaticResource AccentBrush}"
+                         Background="#E5E7EB"
+                         BorderThickness="0" />
+
+            <TextBlock x:Name="ProgressText"
+                       Grid.Row="3"
+                       Margin="0,6,0,0"
+                       HorizontalAlignment="Right"
+                       FontSize="11"
+                       Foreground="#9CA3AF" />
+
+            <Border x:Name="ErrorPanel"
+                    Grid.Row="4"
+                    Margin="0,16,0,0"
+                    Background="White"
+                    BorderBrush="#FCA5A5"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="14"
+                    Visibility="Collapsed">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Text="诊断信息（可复制）"
+                               FontWeight="SemiBold"
+                               Foreground="#991B1B" />
+
+                    <TextBox x:Name="ErrorTextBox"
+                             Grid.Row="1"
+                             Margin="0,8,0,8"
+                             IsReadOnly="True"
+                             AcceptsReturn="True"
+                             TextWrapping="Wrap"
+                             VerticalContentAlignment="Top"
+                             VerticalScrollBarVisibility="Auto"
+                             Background="#FFF7F7"
+                             Foreground="#7F1D1D"
+                             BorderBrush="#FCA5A5"
+                             BorderThickness="1"
+                             Padding="10"
+                             FontFamily="Consolas"
+                             FontSize="12" />
+
+                    <TextBlock x:Name="LogPathText"
+                               Grid.Row="2"
+                               FontSize="11"
+                               Foreground="#9CA3AF"
+                               TextWrapping="Wrap" />
+                </Grid>
+            </Border>
+
+            <Grid Grid.Row="5" Margin="0,18,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBlock x:Name="HintText"
+                           Text="更新成功后程序会自动退出。"
+                           VerticalAlignment="Center"
+                           FontSize="12"
+                           Foreground="#9CA3AF" />
+
+                <StackPanel Grid.Column="1"
+                            Orientation="Horizontal"
+                            VerticalAlignment="Center">
+                    <Button x:Name="RetryButton"
+                            Content="重试"
+                            Margin="0,0,10,0"
+                            Style="{StaticResource PrimaryButton}"
+                            Visibility="Collapsed"
+                            Click="RetryButton_Click" />
+                    <Button x:Name="ExitButton"
+                            Content="退出"
+                            Visibility="Collapsed"
+                            Click="ExitButton_Click" />
+                </StackPanel>
+            </Grid>
+        </Grid>
+    </Grid>
+</Window>

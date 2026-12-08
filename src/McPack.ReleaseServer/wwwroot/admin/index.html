@@ -1,0 +1,1859 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>MCPackUpdater 版本发布</title>
+    <style>
+        :root {
+            --bg: #f3f4f6;
+            --card: #ffffff;
+            --border: #e5e7eb;
+            --text: #111827;
+            --muted: #6b7280;
+            --accent: #2563eb;
+            --accent-dark: #1d4ed8;
+            --green: #16a34a;
+            --amber: #b45309;
+            --red: #b91c1c;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: "Microsoft YaHei UI", "Segoe UI", system-ui, sans-serif;
+            font-size: 14px;
+        }
+
+        header {
+            background: #0f172a;
+            color: #fff;
+            padding: 22px 0;
+        }
+
+        .wrap {
+            width: min(1180px, calc(100% - 40px));
+            margin: 0 auto;
+        }
+
+        .header-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 24px;
+            font-weight: 600;
+        }
+
+        .subtitle {
+            margin-top: 6px;
+            color: #94a3b8;
+            font-size: 13px;
+        }
+
+        .badge {
+            display: inline-block;
+            border: 1px solid #334155;
+            border-radius: 999px;
+            padding: 5px 12px;
+            color: #93c5fd;
+            font-size: 12px;
+            letter-spacing: .06em;
+        }
+
+        main {
+            padding: 22px 0 50px;
+        }
+
+        .grid {
+            display: grid;
+            gap: 16px;
+        }
+
+        .cols-2 {
+            grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr);
+        }
+
+        @media (max-width: 900px) {
+            .cols-2 { grid-template-columns: 1fr; }
+        }
+
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 18px;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, .03);
+        }
+
+        .card h2 {
+            margin: 0 0 14px;
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        .muted { color: var(--muted); }
+        .small { font-size: 12px; }
+        .mono { font-family: Consolas, "SFMono-Regular", monospace; }
+
+        .current-head {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .current-version {
+            font-size: 30px;
+            font-weight: 650;
+            letter-spacing: .01em;
+        }
+
+        .pill {
+            display: inline-flex;
+            align-items: center;
+            border-radius: 999px;
+            padding: 3px 9px;
+            background: #ecfdf5;
+            color: #047857;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 10px;
+            margin-top: 16px;
+        }
+
+        .stat {
+            background: #f9fafb;
+            border: 1px solid #f3f4f6;
+            border-radius: 8px;
+            padding: 10px 12px;
+        }
+
+        .stat-label {
+            color: var(--muted);
+            font-size: 11px;
+            margin-bottom: 5px;
+        }
+
+        .stat-value {
+            font-weight: 600;
+            overflow-wrap: anywhere;
+        }
+
+        .url-row {
+            display: flex;
+            gap: 8px;
+            margin-top: 14px;
+        }
+
+        .url-box {
+            flex: 1;
+            min-width: 0;
+            border: 1px solid var(--border);
+            background: #f9fafb;
+            border-radius: 7px;
+            padding: 8px 10px;
+            font-family: Consolas, monospace;
+            font-size: 12px;
+            color: #374151;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 7px;
+        }
+
+        input[type="text"] {
+            width: 100%;
+            height: 38px;
+            border: 1px solid #d1d5db;
+            border-radius: 7px;
+            padding: 7px 10px;
+            font-size: 14px;
+            outline: none;
+            background: #fff;
+        }
+
+        input[type="text"]:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, .12);
+        }
+
+        textarea {
+            width: 100%;
+            min-height: 190px;
+            resize: vertical;
+            border: 1px solid #d1d5db;
+            border-radius: 7px;
+            padding: 9px 10px;
+            font-size: 12.5px;
+            line-height: 1.55;
+            outline: none;
+            background: #fff;
+        }
+
+        textarea:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, .12);
+        }
+
+        .field {
+            margin-bottom: 14px;
+        }
+
+        .drop {
+            border: 1.5px dashed #cbd5e1;
+            border-radius: 9px;
+            min-height: 112px;
+            display: grid;
+            place-items: center;
+            text-align: center;
+            padding: 16px;
+            cursor: pointer;
+            background: #fafafa;
+            transition: border-color .15s, background .15s;
+        }
+
+        .drop:hover, .drop.dragging {
+            border-color: var(--accent);
+            background: #f5f8ff;
+        }
+
+        .drop strong { display: block; margin-bottom: 5px; }
+        .file-name { margin-top: 7px; color: var(--accent); word-break: break-all; }
+
+        button {
+            border: 1px solid #d1d5db;
+            background: #fff;
+            color: var(--text);
+            border-radius: 7px;
+            min-height: 34px;
+            padding: 6px 13px;
+            cursor: pointer;
+            font: inherit;
+        }
+
+        button:hover { background: #f9fafb; }
+        button:disabled { opacity: .55; cursor: not-allowed; }
+
+        button.primary {
+            background: var(--accent);
+            border-color: var(--accent-dark);
+            color: #fff;
+            font-weight: 600;
+        }
+
+        button.primary:hover:not(:disabled) { background: var(--accent-dark); }
+        button.dangerish { color: var(--red); }
+
+        .progress-wrap {
+            margin-top: 12px;
+            display: none;
+        }
+
+        .progress {
+            height: 7px;
+            border-radius: 999px;
+            background: #e5e7eb;
+            overflow: hidden;
+        }
+
+        .progress > div {
+            height: 100%;
+            width: 0;
+            background: var(--green);
+            transition: width .1s linear;
+        }
+
+        .message {
+            display: none;
+            margin-top: 12px;
+            border-radius: 7px;
+            padding: 9px 11px;
+            font-size: 12px;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+        }
+
+        .message.error { display: block; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
+        .message.ok { display: block; background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; }
+        .message.info { display: block; background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; }
+
+        .section-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin: 22px 0 10px;
+        }
+
+        .section-head h2 { margin: 0; }
+
+        .table-wrap {
+            overflow: auto;
+            border: 1px solid var(--border);
+            border-radius: 9px;
+            background: #fff;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 840px;
+        }
+
+        th, td {
+            text-align: left;
+            padding: 10px 12px;
+            border-bottom: 1px solid #f1f5f9;
+            vertical-align: top;
+        }
+
+        th {
+            background: #f8fafc;
+            color: #475569;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: .04em;
+        }
+
+        tr:last-child td { border-bottom: 0; }
+        tr.current-row td { background: #f0fdf4; }
+
+        .version-cell { font-weight: 600; }
+        .chips { display: flex; flex-wrap: wrap; gap: 5px; }
+        .chip {
+            display: inline-block;
+            border-radius: 999px;
+            padding: 2px 7px;
+            font-size: 11px;
+            background: #f1f5f9;
+            color: #475569;
+        }
+        .chip.add { background: #ecfdf5; color: #047857; }
+        .chip.upd { background: #eff6ff; color: #1d4ed8; }
+        .chip.del { background: #fef2f2; color: #b91c1c; }
+
+        .row-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+        .row-actions a, .row-actions button { min-height: 30px; padding: 4px 9px; font-size: 12px; text-decoration: none; color: var(--accent); border: 1px solid #bfdbfe; border-radius: 6px; background: #fff; display: inline-flex; align-items: center; }
+        .row-actions button { color: var(--text); border-color: var(--border); }
+        .row-actions button.dangerish { color: var(--red); border-color: #fecaca; background: #fff; }
+
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, .45);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            z-index: 20;
+        }
+
+        .modal-backdrop.open { display: flex; }
+
+        .modal {
+            width: min(960px, 100%);
+            max-height: min(84vh, 900px);
+            background: #fff;
+            border-radius: 12px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 24px 80px rgba(0, 0, 0, .25);
+        }
+
+        .modal-head {
+            padding: 16px 18px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .modal-body { overflow: auto; padding: 16px 18px 22px; }
+
+        .change-block { margin-top: 16px; }
+        .change-block h3 { margin: 0 0 8px; font-size: 13px; color: #475569; text-transform: uppercase; letter-spacing: .04em; }
+        .file-list { border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+        .file-row { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(140px, 1fr); gap: 8px; padding: 6px 9px; border-bottom: 1px solid #f1f5f9; font-size: 12px; }
+        .file-row:last-child { border-bottom: 0; }
+        .file-path { font-family: Consolas, monospace; overflow-wrap: anywhere; }
+        .file-meta { color: var(--muted); text-align: right; overflow-wrap: anywhere; }
+        .more-note { padding: 8px 10px; color: var(--muted); font-size: 12px; background: #f8fafc; }
+        .empty-state { color: var(--muted); font-size: 13px; padding: 12px; }
+
+        .loading { color: var(--muted); padding: 14px; }
+
+        .draft-stats {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 10px;
+        }
+
+        @media (max-width: 720px) {
+            .draft-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+
+        .draft-warning {
+            margin-top: 12px;
+            background: #fffbeb;
+            border: 1px solid #fde68a;
+            color: #92400e;
+            border-radius: 7px;
+            padding: 8px 10px;
+            font-size: 12px;
+        }
+
+        .draft-toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-top: 14px;
+            flex-wrap: wrap;
+        }
+
+        .breadcrumb {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 2px;
+            font-size: 13px;
+        }
+
+        .breadcrumb button {
+            border-color: transparent;
+            background: transparent;
+            color: var(--accent);
+            min-height: 26px;
+            padding: 2px 7px;
+            font-size: 12px;
+        }
+
+        .breadcrumb button:hover { background: #eff6ff; }
+        .breadcrumb .sep { color: #94a3b8; }
+
+        .button-like {
+            display: inline-flex;
+            align-items: center;
+            border: 1px solid #bfdbfe;
+            border-radius: 6px;
+            padding: 4px 9px;
+            font-size: 12px;
+            color: var(--accent);
+            background: #fff;
+            cursor: pointer;
+        }
+
+        .button-like:hover { background: #eff6ff; }
+
+        .draft-drop {
+            margin-top: 10px;
+            min-height: 74px;
+            padding: 10px;
+        }
+
+        .draft-drop strong { font-size: 13px; }
+
+        .draft-table { min-width: 560px; }
+        .draft-name { font-family: Consolas, "SFMono-Regular", monospace; overflow-wrap: anywhere; }
+        .draft-dir { color: var(--accent); cursor: pointer; font-weight: 600; text-decoration: underline dotted; }
+        .draft-dir:hover { color: var(--accent-dark); }
+
+        .draft-publish-row {
+            margin-top: 16px;
+            padding-top: 14px;
+            border-top: 1px solid var(--border);
+            display: flex;
+            align-items: flex-end;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .draft-publish-row > div { flex: 1; min-width: 220px; }
+
+        .version-link {
+            border: 0;
+            background: none;
+            padding: 0;
+            min-height: 0;
+            color: var(--accent);
+            font: inherit;
+            font-weight: 600;
+            text-decoration: underline dotted;
+            cursor: pointer;
+        }
+
+        .version-link:hover { background: none; color: var(--accent-dark); }
+
+        footer { color: #94a3b8; font-size: 12px; margin-top: 24px; }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="wrap header-row">
+            <div>
+                <h1>MCPackUpdater 版本发布</h1>
+                <div class="subtitle">上传压缩包 → latest 发布 → manifest 自动生成 → 旧版本按版本号归档</div>
+            </div>
+            <div class="badge">MINIWEB / ADMIN</div>
+        </div>
+    </header>
+
+    <main class="wrap">
+        <div id="topError" class="message error"></div>
+
+        <div class="grid cols-2">
+            <section class="card">
+                <div class="current-head">
+                    <div>
+                        <div class="muted small">当前发布版本</div>
+                        <div id="currentVersion" class="current-version">加载中…</div>
+                        <div id="currentStatus" class="small muted"></div>
+                    </div>
+                    <span class="pill">LATEST</span>
+                </div>
+
+                <div class="stats">
+                    <div class="stat">
+                        <div class="stat-label">受管文件</div>
+                        <div id="currentFiles" class="stat-value">-</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-label">总大小</div>
+                        <div id="currentBytes" class="stat-value">-</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-label">历史版本</div>
+                        <div id="versionCount" class="stat-value">-</div>
+                    </div>
+                </div>
+
+                <div class="muted small" style="margin-top:16px">客户端 manifest 地址</div>
+                <div class="url-row">
+                    <div id="latestManifestUrl" class="url-box">-</div>
+                    <button id="copyManifest" type="button">复制</button>
+                </div>
+                <div class="muted small" style="margin-top:7px">把 PackUp 设置中的 manifest 地址指向这个 URL。</div>
+            </section>
+
+            <section class="card">
+                <h2>上传新版本</h2>
+                <div class="field">
+                    <label for="versionInput">新版本号</label>
+                    <input id="versionInput" type="text" maxlength="64"
+                           placeholder="例如 1.0.4" autocomplete="off">
+                </div>
+
+                <div id="dropZone" class="drop" tabindex="0">
+                    <div>
+                        <strong>点击选择或拖入 ZIP 文件</strong>
+                        <span class="muted small">ZIP 根目录就是 latest 的内容；manifest.json 自动生成</span>
+                        <div id="selectedFile" class="file-name"></div>
+                    </div>
+                    <input id="fileInput" type="file" accept=".zip,application/zip" hidden>
+                </div>
+
+                <div id="uploadProgressWrap" class="progress-wrap">
+                    <div class="progress"><div id="uploadProgress"></div></div>
+                    <div id="uploadProgressText" class="small muted" style="margin-top:5px"></div>
+                </div>
+
+                <div id="uploadMessage" class="message"></div>
+
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:14px">
+                    <div id="uploadLimit" class="small muted"></div>
+                    <button id="publishButton" class="primary" type="button" disabled>上传并发布</button>
+                </div>
+
+                <div class="muted small" style="margin-top:10px">
+                    上传前请整理 ZIP：不要包含玩家存档、日志、临时文件或旧的 manifest。
+                    上传成功后，本版本会成为 latest，原 latest 会被移动到以旧版本号命名的目录。
+                </div>
+            </section>
+        </div>
+
+        <section class="card" style="margin-top:16px">
+            <div class="section-head" style="margin:0 0 12px">
+                <div>
+                    <h2>草稿文件管理</h2>
+                    <div class="muted small" style="margin-top:4px">
+                        把当前 latest 复制为草稿，在服务端直接上传、替换或删除文件；填写新版本号发布后，
+                        当前 latest 按旧版本号归档，草稿内容成为新的 latest。
+                    </div>
+                </div>
+                <div class="row-actions" style="flex-shrink:0">
+                    <button id="createDraftButton" class="primary" type="button">从当前版本创建草稿</button>
+                    <button id="refreshDraftButton" type="button">刷新草稿</button>
+                </div>
+            </div>
+
+            <div id="draftEmpty" class="empty-state">
+                当前没有草稿。点击“从当前版本创建草稿”会把 latest 的全部文件复制一份，之后可以在这里增删文件并发布。
+            </div>
+
+            <div id="draftPanel" style="display:none">
+                <div class="draft-stats">
+                    <div class="stat">
+                        <div class="stat-label">基于版本</div>
+                        <div id="draftBaseVersion" class="stat-value">-</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-label">草稿文件</div>
+                        <div id="draftFileCount" class="stat-value">-</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-label">草稿大小</div>
+                        <div id="draftTotalBytes" class="stat-value">-</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-label">创建时间</div>
+                        <div id="draftCreatedAt" class="stat-value">-</div>
+                    </div>
+                </div>
+
+                <div class="draft-warning">
+                    草稿存在期间，ZIP 上传发布、重新生成 latest manifest 和版本回滚会被阻止；请先发布或丢弃草稿。
+                </div>
+
+                <div class="draft-toolbar">
+                    <div id="draftBreadcrumb" class="breadcrumb"></div>
+                    <div class="row-actions">
+                        <label class="button-like" for="draftFileInput">上传文件到当前目录</label>
+                        <input id="draftFileInput" type="file" multiple hidden>
+                        <button id="draftNewFolderButton" type="button">新建文件夹</button>
+                    </div>
+                </div>
+
+                <div id="draftDropZone" class="drop draft-drop" tabindex="0">
+                    <div>
+                        <strong>拖入文件到当前目录</strong>
+                        <span class="muted small">同名文件会被覆盖；超过上传上限的文件会被拒绝。</span>
+                        <div id="draftUploadStatus" class="file-name"></div>
+                    </div>
+                </div>
+
+                <div id="draftMessage" class="message"></div>
+
+                <div class="table-wrap" style="margin-top:12px">
+                    <table class="draft-table">
+                        <thead>
+                            <tr>
+                                <th>名称</th>
+                                <th>大小</th>
+                                <th>修改时间</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="draftFilesBody">
+                            <tr><td colspan="4" class="loading">加载中…</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="draft-publish-row">
+                    <div>
+                        <label for="draftVersionInput">新版本号</label>
+                        <input id="draftVersionInput" type="text" maxlength="64"
+                               placeholder="例如 1.0.4" autocomplete="off">
+                    </div>
+                    <button id="publishDraftButton" class="primary" type="button" disabled>发布草稿</button>
+                    <button id="discardDraftButton" class="dangerish" type="button">丢弃草稿</button>
+                </div>
+            </div>
+        </section>
+
+        <section class="card" style="margin-top:16px">
+            <div class="section-head" style="margin:0 0 12px">
+                <div>
+                    <h2>发布排除规则</h2>
+                    <div class="muted small" style="margin-top:4px">
+                        每行一个 fnmatch 模式，作用于相对 latest 的 POSIX 路径；* 可以跨目录。
+                        被排除的文件不会进入 manifest，PackUp 不会下载或覆盖它们。
+                    </div>
+                </div>
+                <div style="display:flex;gap:8px;flex-shrink:0">
+                    <button id="saveExcludesButton" type="button">保存规则</button>
+                    <button id="regenerateButton" class="primary" type="button">重新生成 latest manifest</button>
+                </div>
+            </div>
+
+            <textarea id="excludesInput" class="mono" spellcheck="false"
+                      placeholder="config/example.properties"></textarea>
+
+            <div id="excludeMessage" class="message"></div>
+
+            <div class="muted small" style="margin-top:10px">
+                修改后需要点击“重新生成 latest manifest”才会应用到当前版本；重新生成前会自动保存当前编辑内容。
+                版本号保持不变，不会归档旧内容。从 manifest 移除的文件，客户端下次启动时按条件删除处理：
+                玩家改过的保留，未改过的删除前备份。
+            </div>
+        </section>
+
+        <div class="section-head">
+            <h2>版本历史</h2>
+            <button id="refreshButton" type="button">刷新</button>
+        </div>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>版本</th>
+                        <th>状态</th>
+                        <th>发布时间</th>
+                        <th>文件 / 大小</th>
+                        <th>本次变更</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody id="versionsBody">
+                    <tr><td colspan="6" class="loading">加载中…</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <footer>
+            管理后台仅用于版本发布。所有静态客户端文件由 nginx 直接提供。
+            若浏览器要求登录，请使用部署时配置的 MCPACK_ADMIN_USERNAME / MCPACK_ADMIN_PASSWORD。
+        </footer>
+    </main>
+
+    <div id="modalBackdrop" class="modal-backdrop">
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+            <div class="modal-head">
+                <strong id="modalTitle">版本变更</strong>
+                <button id="modalClose" type="button">关闭</button>
+            </div>
+            <div id="modalBody" class="modal-body">
+                <div class="loading">加载中…</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            "use strict";
+
+            const apiPrefix = "";
+            const csrfHeader = "X-McPack-Admin";
+            let currentStatus = null;
+            let selectedFile = null;
+            let uploading = false;
+            let excludesLoaded = [];
+            let excludesBusy = false;
+            let draftStatus = null;
+            let draftPath = "";
+            let draftBusy = false;
+
+            const $ = (id) => document.getElementById(id);
+
+            function formatBytes(bytes) {
+                const value = Number(bytes || 0);
+                if (value < 1024) return value + " B";
+                const units = ["KB", "MB", "GB", "TB"];
+                let n = value;
+                let i = -1;
+                do { n /= 1024; i++; } while (n >= 1024 && i < units.length - 1);
+                return n.toFixed(n >= 100 ? 0 : 2) + " " + units[i];
+            }
+
+            function formatDate(value) {
+                if (!value) return "-";
+                const date = new Date(value);
+                return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString();
+            }
+
+            function showMessage(element, text, kind) {
+                element.textContent = text;
+                element.className = "message " + (kind || "error");
+                element.style.display = text ? "block" : "none";
+            }
+
+            function clearMessage(element) {
+                element.textContent = "";
+                element.className = "message";
+                element.style.display = "none";
+            }
+
+            async function api(path, options) {
+                const response = await fetch(apiPrefix + path, Object.assign({
+                    cache: "no-store",
+                    credentials: "same-origin"
+                }, options || {}));
+
+                if (response.status === 401) {
+                    throw new Error("认证失败，请刷新页面并重新输入管理账号密码。");
+                }
+
+                if (!response.ok) {
+                    let message = "";
+                    const contentType = response.headers.get("content-type") || "";
+                    try {
+                        if (contentType.includes("json")) {
+                            const body = await response.json();
+                            message = body.error || body.detail || body.title || "";
+                        } else {
+                            message = await response.text();
+                        }
+                    } catch (_) { }
+                    throw new Error(message || ("请求失败（HTTP " + response.status + "）"));
+                }
+
+                if (response.status === 204) return null;
+                return response.json();
+            }
+
+            function setCurrent(status) {
+                currentStatus = status;
+                $("currentVersion").textContent = status.currentVersion || "（未发布）";
+                $("currentFiles").textContent = status.currentVersion
+                    ? String((status.versions.find(v => v.current) || {}).fileCount || 0)
+                    : "0";
+                $("currentBytes").textContent = formatBytes(
+                    (status.versions.find(v => v.current) || {}).totalBytes || 0);
+                $("versionCount").textContent = String(status.versions.length);
+
+                const absolute = new URL(status.latestManifestUrl, window.location.origin);
+                $("latestManifestUrl").textContent = absolute.toString();
+                $("latestManifestUrl").title = absolute.toString();
+                $("uploadLimit").textContent = "单次上传上限：" + formatBytes(status.maxUploadBytes);
+                $("copyManifest").disabled = false;
+            }
+
+            function makeCell(text) {
+                const td = document.createElement("td");
+                td.textContent = text;
+                return td;
+            }
+
+            function renderVersions(status) {
+                const tbody = $("versionsBody");
+                tbody.replaceChildren();
+
+                if (!status.versions.length) {
+                    const tr = document.createElement("tr");
+                    const td = document.createElement("td");
+                    td.colSpan = 6;
+                    td.className = "empty-state";
+                    td.textContent = status.currentVersion
+                        ? "尚未生成版本记录。"
+                        : "还没有发布版本，请上传第一个 ZIP。";
+                    tr.appendChild(td);
+                    tbody.appendChild(tr);
+                    return;
+                }
+
+                for (const version of status.versions) {
+                    const tr = document.createElement("tr");
+                    if (version.current) tr.className = "current-row";
+
+                    const versionCell = document.createElement("td");
+                    versionCell.className = "version-cell";
+                    if (version.current) {
+                        versionCell.textContent = version.version;
+                    } else {
+                        const versionLink = document.createElement("button");
+                        versionLink.type = "button";
+                        versionLink.className = "version-link";
+                        versionLink.textContent = version.version;
+                        versionLink.title = "点击回滚到此版本";
+                        versionLink.addEventListener("click", () => rollbackVersion(version.version));
+                        versionCell.appendChild(versionLink);
+                    }
+                    tr.appendChild(versionCell);
+
+                    tr.appendChild(makeCell(version.current ? "当前 latest" : "已归档"));
+                    tr.appendChild(makeCell(formatDate(version.publishedAt)));
+
+                    const filesCell = makeCell(version.fileCount + " 个 / " + formatBytes(version.totalBytes));
+                    tr.appendChild(filesCell);
+
+                    const changeCell = document.createElement("td");
+                    const chips = document.createElement("div");
+                    chips.className = "chips";
+                    if (version.changeSummary) {
+                        addChip(chips, "新增 " + version.changeSummary.added, "add");
+                        addChip(chips, "更新 " + version.changeSummary.updated, "upd");
+                        addChip(chips, "删除 " + version.changeSummary.removed, "del");
+                        chips.appendChild(Object.assign(document.createElement("span"), {
+                            className: "chip",
+                            textContent: "未变 " + version.changeSummary.unchanged
+                        }));
+                    } else {
+                        chips.appendChild(Object.assign(document.createElement("span"), {
+                            className: "chip",
+                            textContent: "初始版本 / 无记录"
+                        }));
+                    }
+                    changeCell.appendChild(chips);
+                    tr.appendChild(changeCell);
+
+                    const actionsCell = document.createElement("td");
+                    const actions = document.createElement("div");
+                    actions.className = "row-actions";
+
+                    const manifestLink = document.createElement("a");
+                    manifestLink.href = version.manifestUrl;
+                    manifestLink.target = "_blank";
+                    manifestLink.rel = "noopener";
+                    manifestLink.textContent = "manifest";
+                    actions.appendChild(manifestLink);
+
+                    if (version.changeSummary) {
+                        const detail = document.createElement("button");
+                        detail.type = "button";
+                        detail.textContent = "变更详情";
+                        detail.addEventListener("click", () => openChanges(version.version));
+                        actions.appendChild(detail);
+                    }
+
+                    if (!version.current) {
+                        const rollback = document.createElement("button");
+                        rollback.type = "button";
+                        rollback.textContent = "回滚";
+                        rollback.title = "把该版本恢复为 latest";
+                        rollback.addEventListener("click", () => rollbackVersion(version.version));
+                        actions.appendChild(rollback);
+
+                        const remove = document.createElement("button");
+                        remove.type = "button";
+                        remove.className = "dangerish";
+                        remove.textContent = "删除";
+                        remove.addEventListener("click", () => deleteVersion(version.version));
+                        actions.appendChild(remove);
+                    }
+
+                    actionsCell.appendChild(actions);
+                    tr.appendChild(actionsCell);
+                    tbody.appendChild(tr);
+                }
+            }
+
+            function addChip(parent, text, cssClass) {
+                const span = document.createElement("span");
+                span.className = "chip " + cssClass;
+                span.textContent = text;
+                parent.appendChild(span);
+            }
+
+            // ---------- 草稿文件管理 ----------
+
+            function updateDraftPublishButton() {
+                const version = $("draftVersionInput").value.trim();
+                $("publishDraftButton").disabled =
+                    draftBusy || !draftStatus || !draftStatus.exists || version.length === 0;
+            }
+
+            function renderDraftStatus(status) {
+                draftStatus = status;
+                const exists = Boolean(status && status.exists);
+
+                $("createDraftButton").style.display = exists ? "none" : "";
+                $("draftEmpty").style.display = exists ? "none" : "block";
+                $("draftPanel").style.display = exists ? "block" : "none";
+
+                if (!exists) {
+                    draftPath = "";
+                    $("draftFilesBody").replaceChildren();
+                    $("draftBreadcrumb").replaceChildren();
+                    updateDraftPublishButton();
+                    return;
+                }
+
+                $("draftBaseVersion").textContent = status.baseVersion || "-";
+                $("draftFileCount").textContent = String(status.fileCount);
+                $("draftTotalBytes").textContent = formatBytes(status.totalBytes);
+                $("draftCreatedAt").textContent = formatDate(status.createdAt);
+                updateDraftPublishButton();
+            }
+
+            async function loadDraftStatus() {
+                try {
+                    const status = await api("/api/draft");
+                    renderDraftStatus(status);
+                    return status;
+                } catch (error) {
+                    showMessage($("draftMessage"), "加载草稿状态失败：" + error.message, "error");
+                    return null;
+                }
+            }
+
+            async function refreshDraft() {
+                const status = await loadDraftStatus();
+                if (status && status.exists) {
+                    await loadDraftDirectory(draftPath, false);
+                }
+            }
+
+            async function initDraft() {
+                const status = await loadDraftStatus();
+                if (status && status.exists) {
+                    await loadDraftDirectory("", false);
+                }
+            }
+
+            async function loadDraftDirectory(path, allowFallback) {
+                if (!draftStatus || !draftStatus.exists) return;
+                try {
+                    const data = await api("/api/draft/files?path=" + encodeURIComponent(path || ""));
+                    draftPath = data.path || "";
+                    renderDraftBreadcrumb(draftPath);
+                    renderDraftFiles(data);
+                } catch (error) {
+                    if (allowFallback !== false && draftPath) {
+                        // 目录可能已被删除或改名，退回根目录重试一次。
+                        draftPath = "";
+                        return loadDraftDirectory("", false);
+                    }
+                    showMessage($("draftMessage"), "加载文件列表失败：" + error.message, "error");
+                }
+            }
+
+            function draftJoin(base, name) {
+                return base ? base + "/" + name : name;
+            }
+
+            function renderDraftBreadcrumb(path) {
+                const box = $("draftBreadcrumb");
+                box.replaceChildren();
+
+                const root = document.createElement("button");
+                root.type = "button";
+                root.textContent = "根目录";
+                root.addEventListener("click", () => navigateDraft(""));
+                box.appendChild(root);
+
+                const segments = path ? path.split("/").filter(Boolean) : [];
+                let prefix = "";
+                for (const segment of segments) {
+                    const sep = document.createElement("span");
+                    sep.className = "sep";
+                    sep.textContent = "/";
+                    box.appendChild(sep);
+
+                    prefix = draftJoin(prefix, segment);
+                    const target = prefix;
+                    const button = document.createElement("button");
+                    button.type = "button";
+                    button.textContent = segment;
+                    button.addEventListener("click", () => navigateDraft(target));
+                    box.appendChild(button);
+                }
+            }
+
+            function navigateDraft(path) {
+                draftPath = path || "";
+                clearMessage($("draftMessage"));
+                loadDraftDirectory(draftPath, false);
+            }
+
+            function renderDraftFiles(data) {
+                const tbody = $("draftFilesBody");
+                tbody.replaceChildren();
+
+                if (!data.directories.length && !data.files.length) {
+                    const tr = document.createElement("tr");
+                    const td = document.createElement("td");
+                    td.colSpan = 4;
+                    td.className = "empty-state";
+                    td.textContent = "当前目录为空。可上传文件或新建文件夹。";
+                    tr.appendChild(td);
+                    tbody.appendChild(tr);
+                    return;
+                }
+
+                for (const name of data.directories) {
+                    const tr = document.createElement("tr");
+                    const path = draftJoin(data.path, name);
+
+                    const nameCell = document.createElement("td");
+                    const link = document.createElement("span");
+                    link.className = "draft-dir";
+                    link.textContent = name + "/";
+                    link.title = "打开文件夹";
+                    link.addEventListener("click", () => navigateDraft(path));
+                    nameCell.appendChild(link);
+                    tr.appendChild(nameCell);
+
+                    tr.appendChild(makeCell("文件夹"));
+                    tr.appendChild(makeCell("-"));
+
+                    const actionsCell = document.createElement("td");
+                    const actions = document.createElement("div");
+                    actions.className = "row-actions";
+
+                    const open = document.createElement("button");
+                    open.type = "button";
+                    open.textContent = "打开";
+                    open.addEventListener("click", () => navigateDraft(path));
+                    actions.appendChild(open);
+
+                    const remove = document.createElement("button");
+                    remove.type = "button";
+                    remove.className = "dangerish";
+                    remove.textContent = "删除";
+                    remove.addEventListener("click", () => deleteDraftEntry(path, true));
+                    actions.appendChild(remove);
+
+                    actionsCell.appendChild(actions);
+                    tr.appendChild(actionsCell);
+                    tbody.appendChild(tr);
+                }
+
+                for (const file of data.files) {
+                    const tr = document.createElement("tr");
+
+                    const nameCell = document.createElement("td");
+                    nameCell.className = "draft-name";
+                    nameCell.textContent = file.name;
+                    tr.appendChild(nameCell);
+
+                    tr.appendChild(makeCell(formatBytes(file.size)));
+                    tr.appendChild(makeCell(formatDate(file.lastModified)));
+
+                    const actionsCell = document.createElement("td");
+                    const actions = document.createElement("div");
+                    actions.className = "row-actions";
+
+                    const download = document.createElement("a");
+                    download.href = "/api/draft/raw?path=" + encodeURIComponent(file.path);
+                    download.textContent = "下载";
+                    download.title = "下载草稿中的文件";
+                    actions.appendChild(download);
+
+                    const remove = document.createElement("button");
+                    remove.type = "button";
+                    remove.className = "dangerish";
+                    remove.textContent = "删除";
+                    remove.addEventListener("click", () => deleteDraftEntry(file.path, false));
+                    actions.appendChild(remove);
+
+                    actionsCell.appendChild(actions);
+                    tr.appendChild(actionsCell);
+                    tbody.appendChild(tr);
+                }
+            }
+
+            function uploadSingleDraftFile(file, targetPath) {
+                return new Promise((resolve, reject) => {
+                    const xhr = new XMLHttpRequest();
+                    xhr.open("PUT", "/api/draft/files?path=" + encodeURIComponent(targetPath), true);
+                    xhr.setRequestHeader("Content-Type", "application/octet-stream");
+                    xhr.setRequestHeader(csrfHeader, "1");
+
+                    xhr.onload = () => {
+                        if (xhr.status >= 200 && xhr.status < 300) {
+                            resolve();
+                            return;
+                        }
+                        let message = "";
+                        try {
+                            const body = JSON.parse(xhr.responseText || "{}");
+                            message = body.error || body.detail || body.title || "";
+                        } catch (_) { }
+                        reject(new Error(message || ("上传失败（HTTP " + xhr.status + "）")));
+                    };
+                    xhr.onerror = () => reject(new Error("网络错误，上传失败。"));
+                    xhr.send(file);
+                });
+            }
+
+            async function uploadDraftFiles(fileList) {
+                if (draftBusy || !draftStatus || !draftStatus.exists) return;
+                if (!fileList || fileList.length === 0) return;
+
+                draftBusy = true;
+                updateDraftPublishButton();
+                clearMessage($("draftMessage"));
+
+                const files = Array.from(fileList);
+                const targetDir = draftPath;
+
+                try {
+                    for (let i = 0; i < files.length; i++) {
+                        const file = files[i];
+                        $("draftUploadStatus").textContent =
+                            "上传 " + (i + 1) + "/" + files.length + "：" + file.name +
+                            "（" + formatBytes(file.size) + "）";
+                        await uploadSingleDraftFile(file, draftJoin(targetDir, file.name));
+                    }
+
+                    $("draftUploadStatus").textContent = "";
+                    $("draftFileInput").value = "";
+                    showMessage($("draftMessage"), "已上传 " + files.length + " 个文件。", "ok");
+                    await refreshDraft();
+                } catch (error) {
+                    $("draftUploadStatus").textContent = "";
+                    showMessage($("draftMessage"), "上传失败：" + error.message, "error");
+                    await refreshDraft();
+                } finally {
+                    draftBusy = false;
+                    updateDraftPublishButton();
+                }
+            }
+
+            async function deleteDraftEntry(path, isDirectory) {
+                if (draftBusy) return;
+                const label = isDirectory
+                    ? "删除文件夹 " + path + " 及其中的全部文件？"
+                    : "删除文件 " + path + "？";
+                if (!confirm(label + "\n\n只影响草稿，当前 latest 不受影响。")) {
+                    return;
+                }
+
+                draftBusy = true;
+                updateDraftPublishButton();
+                try {
+                    await api("/api/draft/files?path=" + encodeURIComponent(path), {
+                        method: "DELETE",
+                        headers: { [csrfHeader]: "1" }
+                    });
+                    showMessage($("draftMessage"), "已删除 " + path + "。", "ok");
+                    await refreshDraft();
+                } catch (error) {
+                    showMessage($("draftMessage"), "删除失败：" + error.message, "error");
+                } finally {
+                    draftBusy = false;
+                    updateDraftPublishButton();
+                }
+            }
+
+            async function createDraftFolder() {
+                if (draftBusy || !draftStatus || !draftStatus.exists) return;
+                const name = window.prompt("新文件夹名称（会创建在当前目录下）：");
+                if (name === null) return;
+
+                const trimmed = name.trim();
+                if (!trimmed) return;
+
+                draftBusy = true;
+                updateDraftPublishButton();
+                try {
+                    await api("/api/draft/folders?path=" + encodeURIComponent(draftJoin(draftPath, trimmed)), {
+                        method: "POST",
+                        headers: { [csrfHeader]: "1" }
+                    });
+                    await refreshDraft();
+                } catch (error) {
+                    showMessage($("draftMessage"), "新建文件夹失败：" + error.message, "error");
+                } finally {
+                    draftBusy = false;
+                    updateDraftPublishButton();
+                }
+            }
+
+            async function createDraft() {
+                if (draftBusy) return;
+                if (!currentStatus || !currentStatus.currentVersion) {
+                    showMessage($("topError"), "还没有可复制的 latest 版本，请先发布一个版本。", "error");
+                    return;
+                }
+                if (!confirm(
+                    "从当前版本 " + currentStatus.currentVersion + " 创建草稿？\n\n" +
+                    "会把 latest 的全部文件复制一份。文件较多或较大时，创建可能需要一些时间。")) {
+                    return;
+                }
+
+                draftBusy = true;
+                $("createDraftButton").disabled = true;
+                clearMessage($("draftMessage"));
+                showMessage($("topError"), "正在把 latest 复制为草稿，请稍候…", "info");
+                try {
+                    await api("/api/draft", {
+                        method: "POST",
+                        headers: { [csrfHeader]: "1" }
+                    });
+                    draftPath = "";
+                    await loadDraftStatus();
+                    await loadDraftDirectory("", false);
+                    showMessage($("topError"), "草稿已创建，可以开始上传或删除文件。", "ok");
+                } catch (error) {
+                    showMessage($("topError"), "创建草稿失败：" + error.message, "error");
+                } finally {
+                    draftBusy = false;
+                    $("createDraftButton").disabled = false;
+                    updateDraftPublishButton();
+                }
+            }
+
+            async function discardDraft() {
+                if (draftBusy) return;
+                if (!confirm("丢弃当前草稿？\n\n草稿中的全部文件和修改都会被删除，且无法恢复。当前 latest 不受影响。")) {
+                    return;
+                }
+
+                draftBusy = true;
+                updateDraftPublishButton();
+                try {
+                    await api("/api/draft", {
+                        method: "DELETE",
+                        headers: { [csrfHeader]: "1" }
+                    });
+                    renderDraftStatus({ exists: false });
+                    showMessage($("topError"), "草稿已丢弃。", "ok");
+                } catch (error) {
+                    showMessage($("draftMessage"), "丢弃失败：" + error.message, "error");
+                } finally {
+                    draftBusy = false;
+                    updateDraftPublishButton();
+                }
+            }
+
+            async function publishDraft() {
+                if (draftBusy || !draftStatus || !draftStatus.exists) return;
+
+                const version = $("draftVersionInput").value.trim();
+                if (!version) {
+                    showMessage($("draftMessage"), "请填写新版本号。", "error");
+                    return;
+                }
+                if (version.toLowerCase() === "latest" || version.indexOf("/") >= 0 || version.charAt(0) === ".") {
+                    showMessage(
+                        $("draftMessage"),
+                        "版本号不合法：不能是 latest，不能包含 /，也不能以 . 开头。",
+                        "error");
+                    return;
+                }
+                if (!confirm(
+                    "发布草稿为版本 " + version + "？\n\n" +
+                    "服务器会按当前排除规则重新生成 manifest，并把当前 latest 按旧版本号归档。")) {
+                    return;
+                }
+
+                draftBusy = true;
+                updateDraftPublishButton();
+                showMessage($("draftMessage"), "正在生成 manifest 并切换版本，请稍候…", "info");
+
+                try {
+                    const result = await api("/api/draft/publish?version=" + encodeURIComponent(version), {
+                        method: "POST",
+                        headers: { [csrfHeader]: "1" }
+                    });
+
+                    $("draftVersionInput").value = "";
+                    draftPath = "";
+                    await loadStatus();
+                    await loadDraftStatus();
+
+                    const summary = result.changes
+                        ? "新增 " + result.changes.added +
+                          " / 更新 " + result.changes.updated +
+                          " / 删除 " + result.changes.removed
+                        : "发布成功";
+                    showMessage($("topError"), "版本 " + result.version + " 已发布。\n" + summary, "ok");
+                } catch (error) {
+                    showMessage($("draftMessage"), "发布失败：" + error.message, "error");
+                } finally {
+                    draftBusy = false;
+                    updateDraftPublishButton();
+                }
+            }
+
+            async function rollbackVersion(version) {
+                if (!currentStatus) return;
+                if (draftStatus && draftStatus.exists) {
+                    showMessage(
+                        $("topError"),
+                        "存在未处理的草稿，请先发布或丢弃草稿后再回滚。",
+                        "error");
+                    return;
+                }
+                if (!confirm(
+                    "回滚到版本 " + version + "？\n\n" +
+                    "当前 latest（" + (currentStatus.currentVersion || "未知") + "）会按版本号归档，" +
+                    "所选版本的目录会换入 latest，并按当前排除规则重新生成 manifest。")) {
+                    return;
+                }
+
+                try {
+                    const result = await api("/api/releases/" + encodeURIComponent(version) + "/rollback", {
+                        method: "POST",
+                        headers: { [csrfHeader]: "1" }
+                    });
+                    await loadStatus();
+                    await loadDraftStatus();
+                    showMessage(
+                        $("topError"),
+                        "已回滚到版本 " + result.version + "；原版本 " + result.previousVersion + " 已归档。",
+                        "ok");
+                } catch (error) {
+                    showMessage($("topError"), "回滚失败：" + error.message, "error");
+                }
+            }
+
+            async function loadStatus() {
+                $("topError").style.display = "none";
+                try {
+                    const status = await api("/api/status");
+                    setCurrent(status);
+                    renderVersions(status);
+                } catch (error) {
+                    $("currentVersion").textContent = "加载失败";
+                    showMessage($("topError"), error.message, "error");
+                    const tbody = $("versionsBody");
+                    tbody.replaceChildren();
+                    const tr = document.createElement("tr");
+                    const td = document.createElement("td");
+                    td.colSpan = 6;
+                    td.className = "empty-state";
+                    td.textContent = "无法加载版本列表。";
+                    tr.appendChild(td);
+                    tbody.appendChild(tr);
+                }
+            }
+
+            function setExcludeInput(patterns) {
+                excludesLoaded = Array.isArray(patterns) ? patterns.slice() : [];
+                $("excludesInput").value = excludesLoaded.join("\n");
+            }
+
+            function readExcludeInput() {
+                return $("excludesInput").value
+                    .split(/\r?\n/)
+                    .map(line => line.trim())
+                    .filter(line => line.length > 0 && line.charAt(0) !== "#");
+            }
+
+            async function loadExcludes() {
+                try {
+                    const data = await api("/api/excludes");
+                    setExcludeInput(data.patterns);
+                } catch (error) {
+                    showMessage($("excludeMessage"), "加载排除规则失败：" + error.message, "error");
+                }
+            }
+
+            async function saveExcludes() {
+                const data = await api("/api/excludes", {
+                    method: "PUT",
+                    headers: {
+                        "Content-Type": "application/json",
+                        [csrfHeader]: "1"
+                    },
+                    body: JSON.stringify({ patterns: readExcludeInput() })
+                });
+                setExcludeInput(data.patterns);
+                return excludesLoaded;
+            }
+
+            async function regenerateLatestManifest() {
+                if (excludesBusy) return;
+                if (draftStatus && draftStatus.exists) {
+                    showMessage(
+                        $("excludeMessage"),
+                        "存在未处理的草稿，请先发布或丢弃草稿后再重新生成 latest manifest。",
+                        "error");
+                    return;
+                }
+                if (!confirm(
+                    "重新生成 latest 的 manifest？\n\n" +
+                    "将按当前排除规则重新扫描 latest 并计算所有文件的 SHA-1。\n" +
+                    "版本号保持不变，不会归档旧版本。")) {
+                    return;
+                }
+
+                excludesBusy = true;
+                $("regenerateButton").disabled = true;
+                $("saveExcludesButton").disabled = true;
+                showMessage($("excludeMessage"), "正在保存排除规则并重新生成 manifest…", "info");
+
+                try {
+                    await saveExcludes();
+                    const result = await api("/api/latest/manifest", {
+                        method: "POST",
+                        headers: { [csrfHeader]: "1" }
+                    });
+
+                    const lines = [
+                        "manifest 已更新：版本 " + result.version +
+                        "，受管 " + result.fileCount + " 个文件 / " + formatBytes(result.totalBytes) +
+                        "，排除 " + result.excludedFileCount + " 个文件。"
+                    ];
+                    if (result.changes) {
+                        lines.push(
+                            "相对旧 manifest：新增 " + result.changes.added +
+                            " / 更新 " + result.changes.updated +
+                            " / 删除 " + result.changes.removed +
+                            " / 未变 " + result.changes.unchanged + "。");
+                    } else {
+                        lines.push("没有可对比的旧 manifest，已按磁盘内容完整生成。");
+                    }
+                    if (result.generatedAtPreserved) {
+                        lines.push("内容没有变化，generatedAt 保持不变。");
+                    }
+                    if (result.warnings && result.warnings.length) {
+                        lines.push("提示：" + result.warnings.join("；"));
+                    }
+
+                    showMessage($("excludeMessage"), lines.join("\n"), "ok");
+                    await loadStatus();
+                } catch (error) {
+                    showMessage($("excludeMessage"), "重新生成失败：" + error.message, "error");
+                } finally {
+                    excludesBusy = false;
+                    $("regenerateButton").disabled = false;
+                    $("saveExcludesButton").disabled = false;
+                }
+            }
+
+            function openModal() {
+                $("modalBackdrop").classList.add("open");
+                $("modalClose").focus();
+            }
+
+            function closeModal() {
+                $("modalBackdrop").classList.remove("open");
+            }
+
+            async function deleteVersion(version) {
+                if (!confirm("删除归档版本 " + version + "？\n\n该版本的目录、manifest 和变更记录会被删除，无法撤销。")) {
+                    return;
+                }
+
+                try {
+                    await api("/api/releases/" + encodeURIComponent(version), {
+                        method: "DELETE",
+                        headers: { [csrfHeader]: "1" }
+                    });
+                    closeModal();
+                    await loadStatus();
+                    showMessage($("topError"), "已删除归档版本 " + version + "。", "ok");
+                } catch (error) {
+                    showMessage($("topError"), "删除失败：" + error.message, "error");
+                }
+            }
+
+            async function openChanges(version) {
+                $("modalTitle").textContent = "版本 " + version + " 的变更";
+                $("modalBody").replaceChildren();
+                const loading = document.createElement("div");
+                loading.className = "loading";
+                loading.textContent = "加载中…";
+                $("modalBody").appendChild(loading);
+                openModal();
+
+                try {
+                    const change = await api("/api/changes/" + encodeURIComponent(version));
+                    renderChange(change);
+                } catch (error) {
+                    $("modalBody").replaceChildren();
+                    const box = document.createElement("div");
+                    box.className = "message error";
+                    box.style.display = "block";
+                    box.textContent = error.message;
+                    $("modalBody").appendChild(box);
+                }
+            }
+
+            function renderChange(change) {
+                const body = $("modalBody");
+                body.replaceChildren();
+
+                const summary = document.createElement("div");
+                summary.className = "chips";
+                addChip(summary, "新增 " + change.added, "add");
+                addChip(summary, "更新 " + change.updated, "upd");
+                addChip(summary, "删除 " + change.removed, "del");
+                summary.appendChild(Object.assign(document.createElement("span"), {
+                    className: "chip",
+                    textContent: "未变 " + change.unchanged
+                }));
+                body.appendChild(summary);
+
+                const meta = document.createElement("div");
+                meta.className = "muted small";
+                meta.style.marginTop = "10px";
+                meta.textContent =
+                    "从 " + (change.previousVersion || "（无）") +
+                    " 发布到 " + change.version +
+                    "，时间 " + formatDate(change.publishedAt);
+                body.appendChild(meta);
+
+                appendChangeBlock(body, "新增文件", change.addedFiles, change.added,
+                    file => file.path + " · " + formatBytes(file.size) + " · " + file.sha1);
+                appendChangeBlock(body, "更新文件", change.updatedFiles, change.updated,
+                    file => file.path + " · " + formatBytes(file.oldSize) + " → " + formatBytes(file.newSize));
+                appendChangeBlock(body, "删除文件", change.removedFiles, change.removed,
+                    file => file.path + " · " + formatBytes(file.size) + " · " + file.sha1);
+            }
+
+            function appendChangeBlock(parent, title, files, total, describe) {
+                if (!total) return;
+
+                const block = document.createElement("div");
+                block.className = "change-block";
+                const heading = document.createElement("h3");
+                heading.textContent = title + "（" + total + "）";
+                block.appendChild(heading);
+
+                const list = document.createElement("div");
+                list.className = "file-list";
+
+                const limit = Math.min(files.length, 1000);
+                for (let i = 0; i < limit; i++) {
+                    const row = document.createElement("div");
+                    row.className = "file-row";
+
+                    const path = document.createElement("div");
+                    path.className = "file-path";
+                    path.textContent = files[i].path;
+
+                    const detail = document.createElement("div");
+                    detail.className = "file-meta";
+                    detail.textContent = describe(files[i]);
+
+                    row.appendChild(path);
+                    row.appendChild(detail);
+                    list.appendChild(row);
+                }
+
+                block.appendChild(list);
+
+                if (total > limit) {
+                    const note = document.createElement("div");
+                    note.className = "more-note";
+                    note.textContent = "仅显示前 " + limit + " 项，共 " + total + " 项。完整记录保存在服务器。";
+                    block.appendChild(note);
+                }
+
+                parent.appendChild(block);
+            }
+
+            function updatePublishButton() {
+                const version = $("versionInput").value.trim();
+                $("publishButton").disabled = uploading || !selectedFile || version.length === 0;
+            }
+
+            function setSelectedFile(file) {
+                selectedFile = file || null;
+                $("selectedFile").textContent = file ? (file.name + " · " + formatBytes(file.size)) : "";
+                updatePublishButton();
+            }
+
+            function uploadRelease() {
+                if (uploading || !selectedFile) return;
+
+                if (draftStatus && draftStatus.exists) {
+                    showMessage(
+                        $("uploadMessage"),
+                        "存在未处理的草稿，请先发布或丢弃草稿后再上传 ZIP。",
+                        "error");
+                    return;
+                }
+
+                const version = $("versionInput").value.trim();
+                if (!version) {
+                    showMessage($("uploadMessage"), "请填写新版本号。", "error");
+                    return;
+                }
+                if (version.toLowerCase() === "latest" || version.indexOf("/") >= 0) {
+                    showMessage($("uploadMessage"), "版本号不能是 latest，也不能包含 /。", "error");
+                    return;
+                }
+                if (!confirm("发布版本 " + version + "？\n旧 latest 会按旧版本号归档。")) {
+                    return;
+                }
+
+                uploading = true;
+                updatePublishButton();
+                clearMessage($("uploadMessage"));
+                $("uploadProgressWrap").style.display = "block";
+                $("uploadProgress").style.width = "0%";
+                $("uploadProgressText").textContent = "准备上传…";
+
+                const xhr = new XMLHttpRequest();
+                xhr.open("POST", "/api/releases?version=" + encodeURIComponent(version), true);
+                xhr.setRequestHeader("Content-Type", "application/zip");
+                xhr.setRequestHeader(csrfHeader, "1");
+
+                xhr.upload.onprogress = (event) => {
+                    if (!event.lengthComputable) return;
+                    const percent = Math.round(event.loaded / event.total * 100);
+                    $("uploadProgress").style.width = percent + "%";
+                    $("uploadProgressText").textContent =
+                        "上传中 " + percent + "% · " + formatBytes(event.loaded) + " / " + formatBytes(event.total);
+                };
+
+                xhr.upload.onload = () => {
+                    $("uploadProgress").style.width = "100%";
+                    $("uploadProgressText").textContent =
+                        "上传完成，服务器正在解压、生成 manifest 并归档旧版本…";
+                    $("publishButton").disabled = true;
+                };
+
+                xhr.onload = async () => {
+                    uploading = false;
+                    $("uploadProgressWrap").style.display = "none";
+                    updatePublishButton();
+
+                    let body = null;
+                    try { body = JSON.parse(xhr.responseText || "{}"); } catch (_) { }
+
+                    if (xhr.status >= 200 && xhr.status < 300) {
+                        const summary = body && body.changes
+                            ? "新增 " + body.changes.added + " / 更新 " + body.changes.updated + " / 删除 " + body.changes.removed
+                            : "发布成功";
+                        showMessage($("uploadMessage"), "版本 " + version + " 已发布。\n" + summary, "ok");
+                        $("versionInput").value = "";
+                        setSelectedFile(null);
+                        $("fileInput").value = "";
+                        await loadStatus();
+                    } else {
+                        const detail = (body && (body.error || body.detail || body.title)) || xhr.responseText || "上传失败";
+                        showMessage($("uploadMessage"), "发布失败：" + detail, "error");
+                    }
+                };
+
+                xhr.onerror = () => {
+                    uploading = false;
+                    $("uploadProgressWrap").style.display = "none";
+                    updatePublishButton();
+                    showMessage($("uploadMessage"), "网络错误，上传失败。", "error");
+                };
+
+                xhr.onabort = () => {
+                    uploading = false;
+                    $("uploadProgressWrap").style.display = "none";
+                    updatePublishButton();
+                    showMessage($("uploadMessage"), "上传已取消。", "error");
+                };
+
+                xhr.send(selectedFile);
+            }
+
+            $("versionInput").addEventListener("input", updatePublishButton);
+
+            $("copyManifest").addEventListener("click", async () => {
+                const text = $("latestManifestUrl").textContent;
+                if (!text || text === "-") return;
+                try {
+                    await navigator.clipboard.writeText(text);
+                    $("copyManifest").textContent = "已复制";
+                    setTimeout(() => { $("copyManifest").textContent = "复制"; }, 1200);
+                } catch (_) {
+                    window.prompt("复制 manifest 地址：", text);
+                }
+            });
+
+            $("refreshButton").addEventListener("click", loadStatus);
+            $("publishButton").addEventListener("click", uploadRelease);
+
+            $("saveExcludesButton").addEventListener("click", async () => {
+                if (excludesBusy) return;
+                excludesBusy = true;
+                $("saveExcludesButton").disabled = true;
+                clearMessage($("excludeMessage"));
+
+                try {
+                    const patterns = await saveExcludes();
+                    showMessage(
+                        $("excludeMessage"),
+                        "排除规则已保存（" + patterns.length + " 条）。点击“重新生成 latest manifest”应用到当前版本。",
+                        "ok");
+                } catch (error) {
+                    showMessage($("excludeMessage"), "保存失败：" + error.message, "error");
+                } finally {
+                    excludesBusy = false;
+                    $("saveExcludesButton").disabled = false;
+                }
+            });
+
+            $("regenerateButton").addEventListener("click", regenerateLatestManifest);
+
+            $("dropZone").addEventListener("click", () => $("fileInput").click());
+            $("dropZone").addEventListener("keydown", (event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    $("fileInput").click();
+                }
+            });
+            $("fileInput").addEventListener("change", () => setSelectedFile($("fileInput").files[0]));
+
+            ["dragenter", "dragover"].forEach(name => {
+                $("dropZone").addEventListener(name, (event) => {
+                    event.preventDefault();
+                    $("dropZone").classList.add("dragging");
+                });
+            });
+            ["dragleave", "drop"].forEach(name => {
+                $("dropZone").addEventListener(name, (event) => {
+                    event.preventDefault();
+                    $("dropZone").classList.remove("dragging");
+                });
+            });
+            $("dropZone").addEventListener("drop", (event) => {
+                const files = event.dataTransfer && event.dataTransfer.files;
+                if (files && files.length > 0) {
+                    setSelectedFile(files[0]);
+                }
+            });
+
+            $("modalClose").addEventListener("click", closeModal);
+            $("modalBackdrop").addEventListener("click", (event) => {
+                if (event.target === $("modalBackdrop")) closeModal();
+            });
+            document.addEventListener("keydown", (event) => {
+                if (event.key === "Escape") closeModal();
+            });
+
+            $("createDraftButton").addEventListener("click", createDraft);
+            $("refreshDraftButton").addEventListener("click", refreshDraft);
+            $("discardDraftButton").addEventListener("click", discardDraft);
+            $("publishDraftButton").addEventListener("click", publishDraft);
+            $("draftVersionInput").addEventListener("input", updateDraftPublishButton);
+            $("draftNewFolderButton").addEventListener("click", createDraftFolder);
+            $("draftFileInput").addEventListener("change", () => uploadDraftFiles($("draftFileInput").files));
+
+            $("draftDropZone").addEventListener("click", () => $("draftFileInput").click());
+            $("draftDropZone").addEventListener("keydown", (event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    $("draftFileInput").click();
+                }
+            });
+            ["dragenter", "dragover"].forEach(name => {
+                $("draftDropZone").addEventListener(name, (event) => {
+                    event.preventDefault();
+                    $("draftDropZone").classList.add("dragging");
+                });
+            });
+            ["dragleave", "drop"].forEach(name => {
+                $("draftDropZone").addEventListener(name, (event) => {
+                    event.preventDefault();
+                    $("draftDropZone").classList.remove("dragging");
+                });
+            });
+            $("draftDropZone").addEventListener("drop", (event) => {
+                const files = event.dataTransfer && event.dataTransfer.files;
+                if (files && files.length > 0) {
+                    uploadDraftFiles(files);
+                }
+            });
+
+            $("copyManifest").disabled = true;
+            loadStatus();
+            loadExcludes();
+            initDraft();
+        })();
+    </script>
+</body>
+</html>

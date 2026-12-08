@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Container version="2">
+  <Name>MCPackUpdater</Name>
+  <Repository>a757814283/mcpackupdater:latest</Repository>
+  <Registry>https://hub.docker.com/r/a757814283/mcpackupdater</Registry>
+  <Network>bridge</Network>
+  <MyIP/>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/a757814283/MCPackUpdater/issues</Support>
+  <Project>https://github.com/a757814283/MCPackUpdater</Project>
+  <Overview>MCPackUpdater — Minecraft 整合包版本发布与客户端更新后台。上传 ZIP 后自动生成 manifest，把旧版本按版本号归档，并记录新增、更新、删除的文件差异。管理页使用 HTTP Basic 登录；公开文件位于 /overrides/latest/。</Overview>
+  <Category>Tools: Utilities</Category>
+  <WebUI>http://[IP]:[PORT:8080]/admin/</WebUI>
+  <TemplateURL/>
+  <Icon/>
+  <ExtraParams/>
+  <PostArgs/>
+  <CPUset/>
+  <DateInstalled/>
+  <DonateText/>
+  <DonateLink/>
+  <Description><![CDATA[
+MCPackUpdater 是一个 Minecraft 整合包发布与版本管理后台。
+
+重要：
+- 这是一个单容器版本，后台同时负责管理页面和 /overrides 静态文件；不需要额外 nginx 容器。
+- 首次启动会把 overrides 目录中的扁平内容迁移到 overrides/latest/，并从现有 manifest.json 读取当前版本号。
+- 管理页面使用 HTTP Basic 认证，请务必设置强密码；对公网访问时请使用 HTTPS 反向代理。
+- 上传的 ZIP 根目录必须直接是 latest 的内容，不要包含玩家存档、日志、临时文件或旧的 manifest。
+- 旧 latest 会自动归档到 overrides/<旧版本号>/；后台记录每个版本的变更详情。
+- 后台可以维护发布排除规则（manager-state/excludes.txt），被排除的文件不进入 manifest；修改规则后可点击“重新生成 latest manifest”刷新当前版本。
+
+访问：
+- 管理后台：http://[IP]:[PORT:8080]/admin/
+- 最新 manifest：http://[IP]:[PORT:8080]/overrides/latest/manifest.json
+- 归档版本：http://[IP]:[PORT:8080]/overrides/<版本号>/manifest.json
+
+PackUp 客户端设置中的 manifest 地址请填写上面的 latest 地址。
+  ]]></Description>
+
+  <Config Name="WebUI Port"
+          Target="8080"
+          Default="8080"
+          Mode="tcp"
+          Description="管理后台和客户端 manifest 的 HTTP 端口。"
+          Type="Port"
+          Display="always"
+          Required="true"
+          Mask="false">8080</Config>
+
+  <Config Name="Overrides Directory"
+          Target="/data/overrides"
+          Default="/mnt/user/appdata/mcpack/overrides"
+          Mode="rw"
+          Description="发布根目录。会生成 latest/ 和历史版本目录，必须持久化且由本容器写入。"
+          Type="Path"
+          Display="always"
+          Required="true"
+          Mask="false">/mnt/user/appdata/mcpack/overrides</Config>
+
+  <Config Name="Manager State Directory"
+          Target="/data/state"
+          Default="/mnt/user/appdata/mcpack/manager-state"
+          Mode="rw"
+          Description="后台状态、发布排除规则（excludes.txt）、版本变更记录和上传临时目录。不要放在 Overrides Directory 内，也不要暴露给 Web 服务器。"
+          Type="Path"
+          Display="always"
+          Required="true"
+          Mask="false">/mnt/user/appdata/mcpack/manager-state</Config>
+
+  <Config Name="Admin Username"
+          Target="MCPACK_ADMIN_USERNAME"
+          Default="admin"
+          Mode=""
+          Description="管理后台 HTTP Basic 用户名。"
+          Type="Variable"
+          Display="always"
+          Required="true"
+          Mask="false">admin</Config>
+
+  <Config Name="Admin Password"
+          Target="MCPACK_ADMIN_PASSWORD"
+          Default=""
+          Mode=""
+          Description="管理后台 HTTP Basic 密码，必须设置。"
+          Type="Variable"
+          Display="always"
+          Required="true"
+          Mask="true"></Config>
+
+  <Config Name="Max Upload Bytes"
+          Target="MCPACK_MAX_UPLOAD_BYTES"
+          Default="8589934592"
+          Mode=""
+          Description="ZIP 上传上限（字节）。默认 8589934592 = 8 GiB；同时受前端反向代理上传限制约束。"
+          Type="Variable"
+          Display="advanced"
+          Required="false"
+          Mask="false">8589934592</Config>
+
+  <Config Name="Max Extracted Bytes"
+          Target="MCPACK_MAX_EXTRACTED_BYTES"
+          Default="17179869184"
+          Mode=""
+          Description="ZIP 解压后总大小上限（字节）。默认 17179869184 = 16 GiB。"
+          Type="Variable"
+          Display="advanced"
+          Required="false"
+          Mask="false">17179869184</Config>
+
+  <Config Name="Max Files"
+          Target="MCPACK_MAX_FILES"
+          Default="100000"
+          Mode=""
+          Description="ZIP 内文件数量上限。"
+          Type="Variable"
+          Display="advanced"
+          Required="false"
+          Mask="false">100000</Config>
+
+  <Config Name="Hash Concurrency"
+          Target="MCPACK_HASH_CONCURRENCY"
+          Default="4"
+          Mode=""
+          Description="生成 manifest 时的 SHA-1 并发数，建议 2-8。"
+          Type="Variable"
+          Display="advanced"
+          Required="false"
+          Mask="false">4</Config>
+
+  <Config Name="Initial Version"
+          Target="MCPACK_INITIAL_VERSION"
+          Default="initial"
+          Mode=""
+          Description="如果 latest 目录已有文件但没有 manifest.json，生成初始 manifest 时使用的版本号。"
+          Type="Variable"
+          Display="advanced"
+          Required="false"
+          Mask="false">initial</Config>
+</Container>
