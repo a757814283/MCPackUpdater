@@ -18,8 +18,7 @@
     -p 8080:8080 \                                                                                                                                                                           
     -e MCPACK_ADMIN_USERNAME=admin \                                                                                                                                                         
     -e MCPACK_ADMIN_PASSWORD='change-me' \                                                                                                                                                   
-    -v /mnt/user/appdata/mcpackupdater/overrides:/data/overrides \                                                                                                                           
-    -v /mnt/user/appdata/mcpackupdater/state:/data/state \                                                                                                                                   
+    -v /opt/mcpackupdater/data:/data \                                                                                                                           
     a757814283/mcpackupdater:latest                               
 ```
 
