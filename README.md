@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 ## 客户端更新：
-### 通过配合各种启动器的 “游戏启动前命令” 功能实现，在启动游戏之前会先运行本工程的客户端更新工具，工具在检查以及更新之后会自动推出，启动器会继续启动游戏。
+### 通过配合各种启动器的 “游戏启动前命令” 功能实现，在启动游戏之前会先运行本工程的客户端更新工具，工具在检查以及更新之后会自动退出，启动器会继续启动游戏。
 <img width="1920" alt="SHANA 4 20 3 7625 2026 12 09 - 05 47 03 10 (2)" src="https://github.com/user-attachments/assets/470ba308-f0a1-4c4e-a9bf-8ad2d716c6e6" />
 
 ## Docker后台：
