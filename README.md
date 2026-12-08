@@ -5,12 +5,24 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 ## 客户端更新：
-### 通过配合各种启动器的 “游戏启动前命令” 功能实现，在启动游戏之前会先运行本工程的客户端更新工具，工具在检查以及更新之后会自动退出，启动器会继续启动游戏。
+通过配合各种启动器的 “游戏启动前命令” 功能实现，在启动游戏之前会先运行本工程的客户端更新工具，工具在检查以及更新之后会自动退出，启动器会继续启动游戏。
 <img width="1920" alt="SHANA 4 20 3 7625 2026 12 09 - 05 47 03 10 (2)" src="https://github.com/user-attachments/assets/470ba308-f0a1-4c4e-a9bf-8ad2d716c6e6" />
 
 ## Docker后台：
-### 可以实现版本更新，管理，删除，在线编辑以及在线发布版本功能。
-### 只需要部署在一台公网可以访问的服务器即可，推荐使用HTTPS反代理以提高安全性。
+可以实现版本更新，管理，删除，在线编辑以及在线发布版本功能。
+只需要部署在一台公网可以访问的服务器即可，推荐使用HTTPS反代理以提高安全性。
+
+### 服务器搭建方法
+```
+  docker run -d --name mcpackupdater --restart unless-stopped \                                                                                                                              
+    -p 8080:8080 \                                                                                                                                                                           
+    -e MCPACK_ADMIN_USERNAME=admin \                                                                                                                                                         
+    -e MCPACK_ADMIN_PASSWORD='change-me' \                                                                                                                                                   
+    -v /mnt/user/appdata/mcpackupdater/overrides:/data/overrides \                                                                                                                           
+    -v /mnt/user/appdata/mcpackupdater/state:/data/state \                                                                                                                                   
+    a757814283/mcpackupdater:latest                               
+```
+
 <img width="1508" height="1615" alt="McPack-版本发布-12-09-2026_05_55_AM" src="https://github.com/user-attachments/assets/868fa14c-f596-403d-ba73-a84abc041971" />
 
 
