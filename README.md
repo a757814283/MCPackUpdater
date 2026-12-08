@@ -14,7 +14,7 @@
 <img width="1508" height="1615" alt="McPack-版本发布-12-09-2026_05_55_AM" src="https://github.com/user-attachments/assets/868fa14c-f596-403d-ba73-a84abc041971" />
 
 
-##以下由AI生成的README：
+## 以下由AI生成的README：
 这是一套纯 Windows / C# / .NET 9 工具，用来维护由你自己控制的 Minecraft 客户端整合包：
 
 - **PackMan**：服务端 WPF 发布工具。扫描专门的发布目录，应用 exclude，计算 SHA-1，生成稳定的 `manifest.json`，并在发布前复查差异。
