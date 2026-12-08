@@ -619,6 +619,8 @@ Docker Hub 推送需要在仓库 **Settings → Secrets and variables → Action
 - `DOCKERHUB_USERNAME`：Docker Hub 用户名（`a757814283`）
 - `DOCKERHUB_TOKEN`：Docker Hub Access Token（不要使用账户密码）
 
+未配置上述 secrets 时，`docker-publish.yml` 只构建镜像、不执行推送，不会产生失败记录。
+
 本地手动构建与推送：
 
 ```powershell
