@@ -1,6 +1,6 @@
 # MCPackUpdater：Minecraft 整合包发布与自动更新工具
 
-<img width="1300" height="840" alt="SHANA 4 20 3 7625 2026 12 09 - 05 47 03 10 (2)" src="https://github.com/user-attachments/assets/470ba308-f0a1-4c4e-a9bf-8ad2d716c6e6" />
+<img width="1280" height="700" alt="SHANA 4 20 3 7625 2026 12 09 - 05 47 03 10 (2)" src="https://github.com/user-attachments/assets/470ba308-f0a1-4c4e-a9bf-8ad2d716c6e6" />
 
 [![CI](https://github.com/a757814283/MCPackUpdater/actions/workflows/ci.yml/badge.svg)](https://github.com/a757814283/MCPackUpdater/actions/workflows/ci.yml)
 [![Docker Hub](https://img.shields.io/badge/docker-a757814283%2Fmcpackupdater-2496ED?logo=docker&logoColor=white)](https://hub.docker.com/r/a757814283/mcpackupdater)
