@@ -284,6 +284,48 @@ app.MapPost(
         }
     });
 
+app.MapPost(
+    "/api/releases/diff",
+    async (
+        HttpRequest request,
+        ReleaseManager manager,
+        ILogger<ReleaseManager> logger,
+        CancellationToken cancellationToken) =>
+    {
+        var version = request.Query["version"].ToString();
+
+        try
+        {
+            var result = await manager.PublishDiffAsync(
+                version,
+                request.Body,
+                request.ContentLength,
+                cancellationToken);
+
+            return Results.Ok(result);
+        }
+        catch (ReleaseValidationException exception)
+        {
+            return Results.BadRequest(new { error = exception.Message });
+        }
+        catch (ReleaseConflictException exception)
+        {
+            return Results.Conflict(new { error = exception.Message });
+        }
+        catch (OperationCanceledException) when (request.HttpContext.RequestAborted.IsCancellationRequested)
+        {
+            return Results.StatusCode(499);
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Diff release upload failed for version {Version}", version);
+            return Results.Problem(
+                title: "发布失败",
+                detail: exception.Message,
+                statusCode: StatusCodes.Status500InternalServerError);
+        }
+    });
+
 app.MapGet(
     "/api/draft",
     async (ReleaseManager manager, CancellationToken cancellationToken) =>

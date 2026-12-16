@@ -6,9 +6,9 @@
         mc:Ignorable="d"
         Title="MCPackUpdater 发布工具"
         Width="1180"
-        Height="900"
+        Height="990"
         MinWidth="1000"
-        MinHeight="760"
+        MinHeight="820"
         WindowStartupLocation="CenterScreen"
         Background="#F3F4F6"
         FontFamily="Microsoft YaHei UI"
@@ -124,6 +124,8 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="98" />
@@ -222,6 +224,56 @@
                             Content="另存为…"
                             Margin="0,10,0,0"
                             Click="BrowseDiffOutputButton_Click" />
+
+                    <TextBlock Grid.Row="5"
+                               Grid.Column="0"
+                               Text="服务器地址"
+                               VerticalAlignment="Center"
+                               Margin="0,10,0,0"
+                               FontWeight="SemiBold"
+                               Foreground="#374151" />
+                    <TextBox x:Name="ServerUrlTextBox"
+                             Grid.Row="5"
+                             Grid.Column="1"
+                             Margin="0,10,10,0"
+                             ToolTip="MCPackUpdater 发布服务器地址，例如 http://192.168.5.177:8080；也可以直接粘贴 admin 或 manifest 地址。" />
+                    <TextBlock Grid.Row="5"
+                               Grid.Column="2"
+                               Text="例如 http://192.168.5.177:8080"
+                               Margin="10,10,0,0"
+                               VerticalAlignment="Center"
+                               Foreground="#9CA3AF"
+                               FontSize="12" />
+
+                    <TextBlock Grid.Row="6"
+                               Grid.Column="0"
+                               Text="管理账号"
+                               VerticalAlignment="Center"
+                               Margin="0,10,0,0"
+                               FontWeight="SemiBold"
+                               Foreground="#374151" />
+                    <StackPanel Grid.Row="6"
+                                Grid.Column="1"
+                                Grid.ColumnSpan="2"
+                                Orientation="Horizontal"
+                                Margin="0,10,0,0">
+                        <TextBox x:Name="AdminUsernameTextBox"
+                                 Width="200"
+                                 ToolTip="管理后台用户名（HTTP Basic 认证），默认 admin。" />
+                        <TextBlock Text="密码"
+                                   VerticalAlignment="Center"
+                                   Margin="12,0,6,0"
+                                   Foreground="#6B7280" />
+                        <PasswordBox x:Name="AdminPasswordBox"
+                                     Width="200"
+                                     MinHeight="34"
+                                     Padding="9,6"
+                                     Background="White"
+                                     BorderBrush="#D1D5DB"
+                                     BorderThickness="1"
+                                     VerticalContentAlignment="Center"
+                                     ToolTip="管理后台密码；出于安全考虑不会保存到本地设置文件，每次启动后需重新填写。" />
+                    </StackPanel>
                 </Grid>
             </Border>
 
@@ -431,6 +483,11 @@
                 <StackPanel Grid.Column="1"
                             Orientation="Horizontal"
                             VerticalAlignment="Center">
+                    <Button x:Name="PublishServerButton"
+                            Content="上传并发布到服务器"
+                            Style="{StaticResource PrimaryButton}"
+                            Margin="0,0,10,0"
+                            Click="PublishServerButton_Click" />
                     <Button x:Name="DiffButton"
                             Content="对比并生成差异包"
                             Margin="0,0,10,0"

@@ -223,7 +223,25 @@ PackMan 会按路径、大小和 SHA-1 对比两个目录，在“差异结果�
 
 > 差异包只包含变更内容，不能像完整 ZIP 那样单独上传发布；它用于在 Docker 后台通过“导入差异包”覆盖到草稿，再发布草稿。差异包输出位置不要放在发布目录内（PackMan 会提示确认），以免压缩包本身被后续扫描分发。
 
-### 3.6 上传
+### 3.6 直接上传并发布到服务器
+
+PackMan 可以跳过本地差异包文件，直接对比服务器 `latest` 并在服务器上一键发布新版本（需要服务器已有至少一个已发布版本，且当前没有未处理的草稿）：
+
+1. 填写“发布目录”（新版本内容）、“版本号”、exclude 规则，以及“服务器地址”和“管理账号 / 密码”。
+   - 服务器地址例如 `http://192.168.5.177:8080`；也可以直接粘贴 `/admin` 或 `latest/manifest.json` 地址，会自动换算为服务器根地址。
+   - 管理密码只保存在内存中，不会写入本机设置文件；账号会保存。
+2. 点击“上传并发布到服务器”并确认。
+
+PackMan 会：
+
+- 通过 `GET /api/status` 获取服务器当前版本与 latest manifest 地址，下载 `latest/manifest.json`，并读取服务器的发布排除规则（`GET /api/excludes`）；
+- 用“本地 exclude + 服务器排除规则”过滤后，把本地发布目录与远端 manifest 对比（新增 / 修改 / 删除 / 未变），结果显示在“差异结果”页；与服务器 latest 完全一致时不会上传；
+- 把新增/修改文件与删除清单写成差异包（临时文件，上传后删除），通过 `POST /api/releases/diff?version=<版本号>` 上传并发布；
+- 服务器会以当前 `latest` 为基准创建草稿工作目录、覆盖差异包内容、应用删除清单，按当前排除规则重新生成 manifest，再把旧 `latest` 归档到 `overrides/<旧版本号>/`、换入新版本并记录变更明细。任何一步失败都不会改动当前 `latest`，也不会留下草稿。
+
+发布成功后窗口会显示服务器端的新增 / 更新 / 删除 / 未变统计，以及差异包覆盖、删除和跳过的数量。
+
+### 3.7 上传
 
 发布目录和 manifest 一起上传到静态 HTTP(S) 服务器。客户端只下载 manifest 中列出的文件；manifest 本身不在清单里，但必须实际可访问。
 
@@ -234,7 +252,7 @@ PackMan 会按路径、大小和 SHA-1 对比两个目录，在“差异结果�
 - PackUp 请求会带 `Cache-Control: no-cache`，但最终仍应正确配置缓存策略；
 - 上传后先用浏览器直接访问 manifest 和随机一个文件，确认 200。
 
-### 3.7 Docker + nginx 版本管理后台
+### 3.8 Docker + nginx 版本管理后台
 
 仓库提供 Docker 部署：nginx 提供公开静态文件，ASP.NET Core 后台提供上传/版本管理页面和 API。发布镜像为 [`a757814283/mcpackupdater`](https://hub.docker.com/r/a757814283/mcpackupdater)，该镜像同时包含管理后台和 `/overrides` 静态文件，可单容器运行。
 
@@ -339,6 +357,7 @@ Docker Compose 默认把这两者放在仓库下的 `./data/overrides` 与 `./da
 - 后台只能通过 HTTP Basic 管理账号访问；生产环境建议在前面加 HTTPS。
 - 管理端可以删除归档版本（当前 latest 不可删除），删除会同时移除版本目录、manifest 和变更记录；点击版本号可回滚到该归档版本。
 - 草稿文件管理通过 `GET/POST/DELETE /api/draft`、`GET/PUT/DELETE /api/draft/files`、`POST /api/draft/folders`、`POST /api/draft/import`、`POST /api/draft/publish` 操作；回滚通过 `POST /api/releases/<版本号>/rollback`。所有写请求仍需 `X-McPack-Admin: 1` 请求头（页面会自动带上）。其中 `POST /api/draft/import` 接受 PackMan 差异包 ZIP 作为请求体，返回新增/覆盖更新/删除统计和导入后的草稿状态。
+- 差异包直接发布通过 `POST /api/releases/diff?version=<版本号>`：请求体为 PackMan 差异包 ZIP，服务器基于当前 `latest` 复制工作目录、覆盖差异包并应用删除清单，重新生成 manifest 后直接归档旧版本并发布，返回变更摘要与差异包应用统计（`changes` / `import`）。存在未处理草稿或版本号冲突时返回 409。
 - 如果某个文件 404：先确认 PackUp 设置中的 manifest URL 是 `.../overrides/latest/manifest.json`，再检查前置 Nginx/SWAG 是否全局拦截了点文件。
 - Unraid 应用模板位于 `unraid/mcpackupdater.xml`，对应单容器镜像 `a757814283/mcpackupdater:latest`；安装说明见 `unraid/README.md`。
 
@@ -504,9 +523,10 @@ dotnet run --project .\PackUp\PackUp.csproj
 - 服务端扫描、自动排除输出 manifest、verify 三类差异、generatedAt 复用；
 - 客户端设置文件读写、损坏配置、地址校验、相对目标目录解析与持久化；
 - 客户端端到端：首次安装、删除本地文件、修改本地文件、服务端删除、玩家修改后保留、条件删除备份、下载失败不落状态、dry-run、force、HTTP 5xx 重试、非法路径（URL 中的中文、空格、`#`、`%`）；
-- 差异包端到端：PackMan 等价流程生成差异包 → 服务端草稿导入 → 发布后 `latest` 与目标目录逐文件一致性及 manifest 校验。
+- 差异包端到端：PackMan 等价流程生成差异包 → 服务端草稿导入 / 差异包直接发布 → 发布后 `latest` 与目标目录逐文件一致性及 manifest 校验；
+- 远端 manifest 对比（服务器 latest manifest 与本地目录差异）以及管理客户端请求头、差异发布响应解析与错误信息处理。
 
-当前测试数量：**156 个**。
+当前测试数量：**163 个**。
 
 > 本机可能有错误的 `MSBuildSDKsPath` 环境变量（例如指向另一个 SDK 的 scoop 路径）。
 > 如果 `dotnet build` 报 `MSB4062` 或找不到 `Microsoft.NET.Build.Tasks`，先在当前 PowerShell 中执行：

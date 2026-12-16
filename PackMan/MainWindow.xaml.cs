@@ -35,6 +35,10 @@ public partial class MainWindow : Window
         OutputManifestPathTextBox.Text = settings.OutputManifestPath;
         OldDirectoryTextBox.Text = settings.OldDirectory;
         DiffOutputPathTextBox.Text = settings.DiffOutputPath;
+        ServerUrlTextBox.Text = settings.ServerUrl;
+        AdminUsernameTextBox.Text = string.IsNullOrWhiteSpace(settings.AdminUsername)
+            ? "admin"
+            : settings.AdminUsername;
         ExcludePatternsTextBox.Text = string.IsNullOrWhiteSpace(settings.ExcludePatterns)
             ? PackManSettings.DefaultExcludeText
             : settings.ExcludePatterns;
@@ -198,6 +202,194 @@ public partial class MainWindow : Window
         });
     }
 
+    private async void PublishServerButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isBusy)
+        {
+            return;
+        }
+
+        var input = GetInputs(requireExistingManifest: false);
+        if (input is null)
+        {
+            return;
+        }
+
+        if (!ConfirmIfLikelyGameDirectory(input.SourceDirectory))
+        {
+            return;
+        }
+
+        var serverUrl = ServerUrlTextBox.Text.Trim();
+        if (string.IsNullOrWhiteSpace(serverUrl))
+        {
+            ShowInputError("请填写服务器地址。");
+            ServerUrlTextBox.Focus();
+            return;
+        }
+
+        var username = AdminUsernameTextBox.Text.Trim();
+        var password = AdminPasswordBox.Password;
+        if (string.IsNullOrWhiteSpace(username))
+        {
+            ShowInputError("请填写服务器管理账号。");
+            AdminUsernameTextBox.Focus();
+            return;
+        }
+
+        if (string.IsNullOrEmpty(password))
+        {
+            ShowInputError("请填写服务器管理密码。");
+            AdminPasswordBox.Focus();
+            return;
+        }
+
+        ReleaseServerClient client;
+        try
+        {
+            client = new ReleaseServerClient(serverUrl, username, password);
+        }
+        catch (Exception exception)
+        {
+            ShowInputError(exception.Message);
+            return;
+        }
+
+        using (client)
+        {
+            var answer = MessageBox.Show(
+                this,
+                $"从服务器下载 latest manifest 并与本地发布目录对比，然后发布版本 {input.PackVersion}？\n\n" +
+                $"服务器：{serverUrl}\n" +
+                "服务器会把 latest 复制为草稿、覆盖差异包并直接发布为新版本；当前 latest 会按旧版本号归档。",
+                "确认发布到服务器",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question,
+                MessageBoxResult.No);
+
+            if (answer != MessageBoxResult.Yes)
+            {
+                return;
+            }
+
+            await RunOperationAsync("正在对比服务器 latest 并发布", async cancellationToken =>
+            {
+                AppendLog($"正在连接服务器：{client.BaseUrl}");
+                var remote = await client.GetLatestStateAsync(cancellationToken);
+                AppendLog(
+                    $"服务器当前版本：{remote.CurrentVersion}；latest manifest 受管文件 {remote.Manifest.Files.Count} 个，" +
+                    $"服务器排除规则 {remote.ExcludePatterns.Count} 条。");
+
+                var progress = new ScanProgressReporter(Dispatcher, OnScanProgress);
+                var compareOptions = new ManifestDiffOptions
+                {
+                    NewDirectory = input.SourceDirectory,
+                    RemoteFiles = remote.Manifest.Files,
+                    ExcludePatterns = input.ExcludePatterns.Concat(remote.ExcludePatterns).ToArray(),
+                    MaxConcurrency = FileConcurrency,
+                };
+
+                var comparison = await Task.Run(
+                    () => DirectoryDiff.CompareWithManifestAsync(compareOptions, progress, cancellationToken),
+                    cancellationToken);
+
+                ShowDiffResults(comparison);
+
+                if (!comparison.HasChanges)
+                {
+                    WorkProgress.IsIndeterminate = false;
+                    WorkProgress.Maximum = 100;
+                    WorkProgress.Value = 0;
+                    StatusText.Foreground = NeutralStatusBrush;
+                    StatusText.Text = "本地发布目录与服务器 latest 一致，未发布。";
+                    DiffSummaryText.Foreground = NeutralStatusBrush;
+                    DiffSummaryText.Text =
+                        $"与服务器 latest（{remote.CurrentVersion}）内容一致，未变 {comparison.UnchangedCount} 个文件，未上传差异包。";
+                    AppendLog(
+                        $"对比完成：本地发布目录与服务器 latest（{remote.CurrentVersion}）内容一致，未发布。");
+                    SaveSettingsSilently();
+                    return;
+                }
+
+                var tempZipPath = Path.Combine(
+                    Path.GetTempPath(),
+                    $"mcpack-diff-upload-{Guid.NewGuid():N}.zip");
+
+                try
+                {
+                    WorkProgress.IsIndeterminate = true;
+                    StatusText.Foreground = NeutralStatusBrush;
+                    StatusText.Text = "正在生成差异包……";
+
+                    var package = await Task.Run(
+                        () => DiffPackageWriter.CreateAsync(comparison, tempZipPath, progress, cancellationToken),
+                        cancellationToken);
+
+                    if (remote.MaxUploadBytes > 0 && package.ZipBytes > remote.MaxUploadBytes)
+                    {
+                        throw new InvalidOperationException(
+                            $"差异包大小 {FormatBytes(package.ZipBytes)} 超过服务器上传上限 {FormatBytes(remote.MaxUploadBytes)}。");
+                    }
+
+                    StatusText.Text = $"正在上传差异包（{FormatBytes(package.ZipBytes)}）并发布……";
+                    AppendLog(
+                        $"本地对比：新增 {comparison.AddedCount}，修改 {comparison.ModifiedCount}，" +
+                        $"删除 {comparison.DeletedCount}，未变 {comparison.UnchangedCount}；" +
+                        $"差异包包含 {package.PackagedFileCount} 个文件（{FormatBytes(package.ZipBytes)}），正在上传发布……");
+
+                    var publish = await client.PublishDiffReleaseAsync(
+                        input.PackVersion,
+                        tempZipPath,
+                        cancellationToken);
+
+                    WorkProgress.IsIndeterminate = false;
+                    WorkProgress.Maximum = 100;
+                    WorkProgress.Value = 100;
+                    StatusText.Foreground = SuccessStatusBrush;
+                    StatusText.Text = $"版本 {publish.Version} 已发布到服务器。";
+                    DiffSummaryText.Foreground = SuccessStatusBrush;
+                    DiffSummaryText.Text =
+                        $"已发布版本 {publish.Version} · 服务器变更：新增 {publish.Added} / 更新 {publish.Updated} / " +
+                        $"删除 {publish.Removed} / 未变 {publish.Unchanged}";
+
+                    AppendLog(
+                        $"版本 {publish.Version} 已发布：服务器变更 新增 {publish.Added}，更新 {publish.Updated}，" +
+                        $"删除 {publish.Removed}，未变 {publish.Unchanged}。");
+                    AppendLog(
+                        $"差异包应用统计：新增 {publish.ImportAdded}，覆盖更新 {publish.ImportUpdated}，" +
+                        $"删除 {publish.ImportDeleted}，跳过缺失删除 {publish.ImportMissingDeletes}。");
+                    AppendLog($"manifest 地址：{publish.ManifestUrl}");
+                    SaveSettingsSilently();
+                }
+                finally
+                {
+                    try
+                    {
+                        if (File.Exists(tempZipPath))
+                        {
+                            File.Delete(tempZipPath);
+                        }
+                    }
+                    catch
+                    {
+                    }
+                }
+            });
+        }
+    }
+
+    private void ShowDiffResults(DiffCompareResult comparison)
+    {
+        _ignoreProgress = true;
+        DiffGrid.ItemsSource = comparison.Changes
+            .Select(entry => new DiffRow(
+                DiffCategoryFor(entry.Kind),
+                entry.RelativePath,
+                DescribeDiff(entry)))
+            .ToArray();
+        OutputTabs.SelectedIndex = 2;
+    }
+
     private async void DiffButton_Click(object sender, RoutedEventArgs e)
     {
         if (_isBusy)
@@ -303,14 +495,7 @@ public partial class MainWindow : Window
                 () => DirectoryDiff.CompareAsync(compareOptions, progress, cancellationToken),
                 cancellationToken);
 
-            _ignoreProgress = true;
-            DiffGrid.ItemsSource = comparison.Changes
-                .Select(entry => new DiffRow(
-                    DiffCategoryFor(entry.Kind),
-                    entry.RelativePath,
-                    DescribeDiff(entry)))
-                .ToArray();
-            OutputTabs.SelectedIndex = 2;
+            ShowDiffResults(comparison);
 
             if (!comparison.HasChanges)
             {
@@ -607,6 +792,7 @@ public partial class MainWindow : Window
         GenerateButton.IsEnabled = false;
         VerifyButton.IsEnabled = false;
         DiffButton.IsEnabled = false;
+        PublishServerButton.IsEnabled = false;
         WorkProgress.IsIndeterminate = true;
         WorkProgress.Value = 0;
         StatusText.Foreground = NeutralStatusBrush;
@@ -652,6 +838,7 @@ public partial class MainWindow : Window
             GenerateButton.IsEnabled = true;
             VerifyButton.IsEnabled = true;
             DiffButton.IsEnabled = true;
+            PublishServerButton.IsEnabled = true;
             Mouse.OverrideCursor = null;
         }
     }
@@ -889,6 +1076,8 @@ public partial class MainWindow : Window
             OutputManifestPath = OutputManifestPathTextBox.Text.Trim(),
             OldDirectory = OldDirectoryTextBox.Text.Trim(),
             DiffOutputPath = DiffOutputPathTextBox.Text.Trim(),
+            ServerUrl = ServerUrlTextBox.Text.Trim(),
+            AdminUsername = AdminUsernameTextBox.Text.Trim(),
             ExcludePatterns = ExcludePatternsTextBox.Text,
         }.Save();
     }

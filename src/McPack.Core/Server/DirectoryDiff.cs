@@ -31,6 +31,18 @@ public sealed record DiffCompareOptions
     public int MaxConcurrency { get; init; } = 4;
 }
 
+public sealed record ManifestDiffOptions
+{
+    public required string NewDirectory { get; init; }
+
+    /// <summary>服务器 latest manifest 的文件表。</summary>
+    public required IReadOnlyDictionary<string, ManifestFileInfo> RemoteFiles { get; init; }
+
+    public IReadOnlyList<string> ExcludePatterns { get; init; } = DefaultExcludes.Patterns;
+
+    public int MaxConcurrency { get; init; } = 4;
+}
+
 public sealed record DiffCompareResult(
     string OldDirectory,
     string NewDirectory,
@@ -214,6 +226,172 @@ public static class DirectoryDiff
         stopwatch.Stop();
         var result = new DiffCompareResult(
             oldDirectory,
+            newDirectory,
+            changes,
+            unchangedCount,
+            changedBytes,
+            stopwatch.Elapsed);
+
+        progress?.Report(new ScanProgress(
+            ScanPhase.Completed,
+            $"对比完成：新增 {result.AddedCount}，修改 {result.ModifiedCount}，" +
+            $"删除 {result.DeletedCount}，未变 {result.UnchangedCount}。"));
+
+        return result;
+    }
+
+    /// <summary>
+    /// 把本地发布目录与服务器 latest manifest 对比，结果与 <see cref="CompareAsync"/> 相同；
+    /// 返回结果中的 <see cref="DiffCompareResult.OldDirectory"/> 为空字符串（没有本地基准目录）。
+    /// </summary>
+    public static async Task<DiffCompareResult> CompareWithManifestAsync(
+        ManifestDiffOptions options,
+        IProgress<ScanProgress>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(options.RemoteFiles);
+        if (options.MaxConcurrency < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), "MaxConcurrency 必须大于等于 1。");
+        }
+
+        var stopwatch = Stopwatch.StartNew();
+        var newDirectory = ReleaseDirectoryValidator.Validate(options.NewDirectory);
+        var excluder = new ExcludeMatcher(options.ExcludePatterns);
+
+        progress?.Report(new ScanProgress(ScanPhase.Enumerating, "正在枚举本地目录并对比服务器 manifest……"));
+
+        var localFiles = EnumerateFiles(newDirectory, excluder);
+        var remoteFiles = new Dictionary<string, ManifestFileInfo>(StringComparer.Ordinal);
+        foreach (var (path, file) in options.RemoteFiles)
+        {
+            if (file is null ||
+                string.Equals(path, RootManifestFileName, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(path, DiffPackage.MetadataFileName, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (excluder.IsExcluded(path, out _))
+            {
+                continue;
+            }
+
+            remoteFiles[path] = file;
+        }
+
+        var violations = ManifestPath.ValidateAll(localFiles.Keys.Concat(remoteFiles.Keys));
+        if (violations.Count > 0)
+        {
+            throw new UnsafeManifestPathException(violations);
+        }
+
+        var allPaths = localFiles.Keys
+            .Union(remoteFiles.Keys, StringComparer.Ordinal)
+            .OrderBy(path => path, StringComparer.Ordinal)
+            .ToArray();
+
+        var sameSizePairs = new List<(string RelativePath, FileEntry Local, ManifestFileInfo Remote)>();
+        foreach (var path in allPaths)
+        {
+            if (localFiles.TryGetValue(path, out var localFile) &&
+                remoteFiles.TryGetValue(path, out var remoteFile) &&
+                localFile.Size == remoteFile.Size)
+            {
+                sameSizePairs.Add((path, localFile, remoteFile));
+            }
+        }
+
+        var modifiedByHash = new ConcurrentDictionary<string, bool>(StringComparer.Ordinal);
+        if (sameSizePairs.Count > 0)
+        {
+            var errors = new ConcurrentBag<string>();
+            var completed = 0;
+
+            progress?.Report(new ScanProgress(
+                ScanPhase.Hashing,
+                $"正在计算 {sameSizePairs.Count} 个本地文件的 SHA-1……",
+                0,
+                sameSizePairs.Count));
+
+            await Parallel.ForEachAsync(
+                sameSizePairs,
+                new ParallelOptions
+                {
+                    MaxDegreeOfParallelism = options.MaxConcurrency,
+                    CancellationToken = cancellationToken,
+                },
+                async (pair, token) =>
+                {
+                    try
+                    {
+                        var localDigest = await FileHasher.ComputeAsync(pair.Local.FullPath, token).ConfigureAwait(false);
+                        modifiedByHash[pair.RelativePath] =
+                            !string.Equals(localDigest.Sha1, pair.Remote.Sha1, StringComparison.Ordinal);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        throw;
+                    }
+                    catch (Exception exception)
+                    {
+                        errors.Add($"{pair.RelativePath}: {exception.Message}");
+                    }
+                    finally
+                    {
+                        var done = Interlocked.Increment(ref completed);
+                        progress?.Report(new ScanProgress(
+                            ScanPhase.Hashing,
+                            pair.RelativePath,
+                            done,
+                            sameSizePairs.Count));
+                    }
+                }).ConfigureAwait(false);
+
+            if (!errors.IsEmpty)
+            {
+                throw new DirectoryDiffException(errors.OrderBy(error => error, StringComparer.Ordinal).ToArray());
+            }
+        }
+
+        var changes = new List<DiffEntry>();
+        var unchangedCount = 0;
+
+        foreach (var path in allPaths)
+        {
+            var hasLocal = localFiles.TryGetValue(path, out var localFile);
+            var hasRemote = remoteFiles.TryGetValue(path, out var remoteFile);
+
+            if (hasLocal && hasRemote)
+            {
+                if (localFile!.Size != remoteFile!.Size ||
+                    (modifiedByHash.TryGetValue(path, out var modified) && modified))
+                {
+                    changes.Add(new DiffEntry(path, DiffChangeKind.Modified, remoteFile.Size, localFile.Size));
+                }
+                else
+                {
+                    unchangedCount++;
+                }
+            }
+            else if (hasLocal)
+            {
+                changes.Add(new DiffEntry(path, DiffChangeKind.Added, 0, localFile!.Size));
+            }
+            else
+            {
+                changes.Add(new DiffEntry(path, DiffChangeKind.Deleted, remoteFile!.Size, 0));
+            }
+        }
+
+        var changedBytes = changes
+            .Where(entry => entry.Kind != DiffChangeKind.Deleted)
+            .Sum(entry => entry.NewSize);
+
+        stopwatch.Stop();
+        var result = new DiffCompareResult(
+            string.Empty,
             newDirectory,
             changes,
             unchangedCount,

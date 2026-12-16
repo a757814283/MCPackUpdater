@@ -23,6 +23,10 @@ internal sealed class PackManSettings
 
     public string DiffOutputPath { get; set; } = string.Empty;
 
+    public string ServerUrl { get; set; } = string.Empty;
+
+    public string AdminUsername { get; set; } = string.Empty;
+
     public string ExcludePatterns { get; set; } = DefaultExcludeText;
 
     public static string DefaultExcludeText =>

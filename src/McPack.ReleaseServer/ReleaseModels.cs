@@ -128,6 +128,12 @@ public sealed record DraftImportResponse(
     bool DraftCreated,
     DraftImportSummary Summary);
 
+public sealed record PublishDiffReleaseResponse(
+    string Version,
+    string ManifestUrl,
+    ReleaseChangeSummary Changes,
+    DraftImportSummary Import);
+
 public sealed record RollbackReleaseResponse(
     string Version,
     string PreviousVersion,

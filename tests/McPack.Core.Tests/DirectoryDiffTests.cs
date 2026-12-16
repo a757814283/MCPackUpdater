@@ -203,6 +203,77 @@ public sealed class DirectoryDiffTests
     }
 
     [Fact]
+    public async Task CompareWithManifest_reports_changes_against_remote_manifest()
+    {
+        using var temp = new TempDirectory();
+        var local = temp.GetPath("local");
+        Directory.CreateDirectory(local);
+
+        temp.WriteFile("local/mods/keep.jar", "same");
+        temp.WriteFile("local/mods/change.jar", "new");
+        temp.WriteFile("local/mods/resize.jar", "much-longer");
+        temp.WriteFile("local/mods/added.jar", "newfile");
+        temp.WriteFile("local/config/ignored.tmp", "ignored");
+        temp.WriteFile("local/manifest.json", "{}");
+
+        temp.WriteFile("remote-src/keep.jar", "same");
+        temp.WriteFile("remote-src/change.jar", "old");
+        temp.WriteFile("remote-src/resize.jar", "short");
+        temp.WriteFile("remote-src/deleted.jar", "gone");
+        temp.WriteFile("remote-src/ignored.tmp", "remote-tmp");
+
+        ManifestFileInfo RemoteInfo(string name)
+        {
+            var path = temp.GetPath("remote-src/" + name);
+            return new ManifestFileInfo(FileHasher.Compute(path).Sha1, new FileInfo(path).Length);
+        }
+
+        var remote = new Dictionary<string, ManifestFileInfo>(StringComparer.Ordinal)
+        {
+            ["mods/keep.jar"] = RemoteInfo("keep.jar"),
+            ["mods/change.jar"] = RemoteInfo("change.jar"),
+            ["mods/resize.jar"] = RemoteInfo("resize.jar"),
+            ["mods/deleted.jar"] = RemoteInfo("deleted.jar"),
+            ["config/ignored.tmp"] = RemoteInfo("ignored.tmp"),
+        };
+
+        var result = await DirectoryDiff.CompareWithManifestAsync(new ManifestDiffOptions
+        {
+            NewDirectory = local,
+            RemoteFiles = remote,
+            ExcludePatterns = ["*.tmp"],
+            MaxConcurrency = 2,
+        });
+
+        var byPath = result.Changes.ToDictionary(entry => entry.RelativePath, StringComparer.Ordinal);
+        Assert.Equal(4, result.Changes.Count);
+
+        Assert.Equal(DiffChangeKind.Added, byPath["mods/added.jar"].Kind);
+        Assert.Equal(0, byPath["mods/added.jar"].OldSize);
+        Assert.Equal(7, byPath["mods/added.jar"].NewSize);
+
+        Assert.Equal(DiffChangeKind.Modified, byPath["mods/change.jar"].Kind);
+        Assert.Equal(3, byPath["mods/change.jar"].OldSize);
+        Assert.Equal(3, byPath["mods/change.jar"].NewSize);
+
+        Assert.Equal(DiffChangeKind.Modified, byPath["mods/resize.jar"].Kind);
+        Assert.Equal(5, byPath["mods/resize.jar"].OldSize);
+        Assert.Equal(11, byPath["mods/resize.jar"].NewSize);
+
+        Assert.Equal(DiffChangeKind.Deleted, byPath["mods/deleted.jar"].Kind);
+        Assert.Equal(4, byPath["mods/deleted.jar"].OldSize);
+        Assert.Equal(0, byPath["mods/deleted.jar"].NewSize);
+
+        Assert.DoesNotContain("config/ignored.tmp", byPath.Keys);
+        Assert.DoesNotContain("manifest.json", byPath.Keys);
+
+        Assert.Equal(1, result.UnchangedCount);
+        Assert.Equal(7 + 3 + 11, result.ChangedBytes);
+        Assert.Equal(3, result.PackagedFileCount);
+        Assert.True(result.HasChanges);
+    }
+
+    [Fact]
     public async Task Compare_rejects_same_directory()
     {
         using var temp = new TempDirectory();
