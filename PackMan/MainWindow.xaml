@@ -49,6 +49,46 @@
             <Setter Property="BorderBrush" Value="#1D4ED8" />
             <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
+
+        <Style x:Key="ModeButtonStyle" TargetType="{x:Type RadioButton}">
+            <Setter Property="Foreground" Value="#374151" />
+            <Setter Property="Background" Value="White" />
+            <Setter Property="BorderBrush" Value="#D1D5DB" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="16,7" />
+            <Setter Property="MinHeight" Value="34" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type RadioButton}">
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#EFF6FF" />
+                    <Setter Property="BorderBrush" Value="#93C5FD" />
+                </Trigger>
+                <Trigger Property="IsChecked" Value="True">
+                    <Setter Property="Background" Value="#2563EB" />
+                    <Setter Property="BorderBrush" Value="#1D4ED8" />
+                    <Setter Property="Foreground" Value="White" />
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Opacity" Value="0.55" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
     </Window.Resources>
 
     <Grid>
@@ -121,159 +161,199 @@
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="98" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
 
-                    <TextBlock Grid.Row="0"
-                               Grid.Column="0"
-                               Text="发布目录"
-                               VerticalAlignment="Center"
-                               FontWeight="SemiBold"
-                               Foreground="#374151" />
-                    <TextBox x:Name="SourceDirectoryTextBox"
-                             Grid.Row="0"
-                             Grid.Column="1"
-                             Margin="0,0,10,0"
-                             ToolTip="专门准备的发布目录，其结构应对应 .minecraft 内的相对路径。" />
-                    <Button Grid.Row="0"
-                            Grid.Column="2"
-                            Content="浏览…"
-                            Click="BrowseSourceButton_Click" />
-
-                    <TextBlock Grid.Row="1"
-                               Grid.Column="0"
-                               Text="版本号"
-                               VerticalAlignment="Center"
-                               Margin="0,10,0,0"
-                               FontWeight="SemiBold"
-                               Foreground="#374151" />
-                    <TextBox x:Name="PackVersionTextBox"
-                             Grid.Row="1"
-                             Grid.Column="1"
-                             Width="240"
-                             HorizontalAlignment="Left"
-                             Margin="0,10,0,0"
-                             ToolTip="写入 manifest 的 packVersion；内容变化时应更新。" />
-                    <TextBlock Grid.Row="1"
-                               Grid.Column="2"
-                               Text="例如 4.1.12"
-                               Margin="10,10,0,0"
-                               VerticalAlignment="Center"
-                               Foreground="#9CA3AF"
-                               FontSize="12" />
-
-                    <TextBlock Grid.Row="2"
-                               Grid.Column="0"
-                               Text="输出 manifest"
-                               VerticalAlignment="Center"
-                               Margin="0,10,0,0"
-                               FontWeight="SemiBold"
-                               Foreground="#374151" />
-                    <TextBox x:Name="OutputManifestPathTextBox"
-                             Grid.Row="2"
-                             Grid.Column="1"
-                             Margin="0,10,10,0"
-                             ToolTip="建议放在发布目录内；扫描时该文件会被自动排除。" />
-                    <Button Grid.Row="2"
-                            Grid.Column="2"
-                            Content="另存为…"
-                            Margin="0,10,0,0"
-                            Click="BrowseOutputButton_Click" />
-
-                    <TextBlock Grid.Row="3"
-                               Grid.Column="0"
-                               Text="基准目录"
-                               VerticalAlignment="Center"
-                               Margin="0,10,0,0"
-                               FontWeight="SemiBold"
-                               Foreground="#374151" />
-                    <TextBox x:Name="OldDirectoryTextBox"
-                             Grid.Row="3"
-                             Grid.Column="1"
-                             Margin="0,10,10,0"
-                             ToolTip="旧版本的发布目录；与上面的发布目录（新版本）对比，列出新增/修改/删除的文件。" />
-                    <Button Grid.Row="3"
-                            Grid.Column="2"
-                            Content="浏览…"
-                            Margin="0,10,0,0"
-                            Click="BrowseOldDirectoryButton_Click" />
-
-                    <TextBlock Grid.Row="4"
-                               Grid.Column="0"
-                               Text="差异包输出"
-                               VerticalAlignment="Center"
-                               Margin="0,10,0,0"
-                               FontWeight="SemiBold"
-                               Foreground="#374151" />
-                    <TextBox x:Name="DiffOutputPathTextBox"
-                             Grid.Row="4"
-                             Grid.Column="1"
-                             Margin="0,10,10,0"
-                             ToolTip="差异包 ZIP 的输出路径；包含所有新增/修改文件，并在元数据中记录删除清单。" />
-                    <Button Grid.Row="4"
-                            Grid.Column="2"
-                            Content="另存为…"
-                            Margin="0,10,0,0"
-                            Click="BrowseDiffOutputButton_Click" />
-
-                    <TextBlock Grid.Row="5"
-                               Grid.Column="0"
-                               Text="服务器地址"
-                               VerticalAlignment="Center"
-                               Margin="0,10,0,0"
-                               FontWeight="SemiBold"
-                               Foreground="#374151" />
-                    <TextBox x:Name="ServerUrlTextBox"
-                             Grid.Row="5"
-                             Grid.Column="1"
-                             Margin="0,10,10,0"
-                             ToolTip="MCPackUpdater 发布服务器地址，例如 http://192.168.5.177:8080；也可以直接粘贴 admin 或 manifest 地址。" />
-                    <TextBlock Grid.Row="5"
-                               Grid.Column="2"
-                               Text="例如 http://192.168.5.177:8080"
-                               Margin="10,10,0,0"
-                               VerticalAlignment="Center"
-                               Foreground="#9CA3AF"
-                               FontSize="12" />
-
-                    <TextBlock Grid.Row="6"
-                               Grid.Column="0"
-                               Text="管理账号"
-                               VerticalAlignment="Center"
-                               Margin="0,10,0,0"
-                               FontWeight="SemiBold"
-                               Foreground="#374151" />
-                    <StackPanel Grid.Row="6"
-                                Grid.Column="1"
-                                Grid.ColumnSpan="2"
-                                Orientation="Horizontal"
-                                Margin="0,10,0,0">
-                        <TextBox x:Name="AdminUsernameTextBox"
-                                 Width="200"
-                                 ToolTip="管理后台用户名（HTTP Basic 认证），默认 admin。" />
-                        <TextBlock Text="密码"
-                                   VerticalAlignment="Center"
-                                   Margin="12,0,6,0"
-                                   Foreground="#6B7280" />
-                        <PasswordBox x:Name="AdminPasswordBox"
-                                     Width="200"
-                                     MinHeight="34"
-                                     Padding="9,6"
-                                     Background="White"
-                                     BorderBrush="#D1D5DB"
-                                     BorderThickness="1"
-                                     VerticalContentAlignment="Center"
-                                     ToolTip="管理后台密码；出于安全考虑不会保存到本地设置文件，每次启动后需重新填写。" />
+                    <StackPanel Orientation="Horizontal"
+                                HorizontalAlignment="Center"
+                                Margin="0,0,0,10">
+                        <RadioButton x:Name="LocalModeRadioButton"
+                                     Content="本地模式（本地基准目录 → 发布目录）"
+                                     GroupName="WorkMode"
+                                     Style="{StaticResource ModeButtonStyle}"
+                                     ToolTip="对比本地基准目录和新版本发布目录，生成差异包 ZIP；也可生成/复查 manifest。"
+                                     Checked="ModeRadioButton_Checked" />
+                        <RadioButton x:Name="ServerModeRadioButton"
+                                     Content="服务器模式（服务器 latest manifest → 本地发布目录）"
+                                     GroupName="WorkMode"
+                                     Style="{StaticResource ModeButtonStyle}"
+                                     Margin="10,0,0,0"
+                                     ToolTip="下载服务器 latest manifest 与本地发布目录对比，然后直接上传差异包并发布新版本。"
+                                     Checked="ModeRadioButton_Checked" />
                     </StackPanel>
+
+                    <Grid Grid.Row="1">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="98" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <TextBlock Grid.Row="0"
+                                   Grid.Column="0"
+                                   Text="发布目录"
+                                   VerticalAlignment="Center"
+                                   FontWeight="SemiBold"
+                                   Foreground="#374151" />
+                        <TextBox x:Name="SourceDirectoryTextBox"
+                                 Grid.Row="0"
+                                 Grid.Column="1"
+                                 Margin="0,0,10,0"
+                                 ToolTip="专门准备的发布目录，其结构应对应 .minecraft 内的相对路径。" />
+                        <Button Grid.Row="0"
+                                Grid.Column="2"
+                                Content="浏览…"
+                                Click="BrowseSourceButton_Click" />
+
+                        <TextBlock Grid.Row="1"
+                                   Grid.Column="0"
+                                   Text="版本号"
+                                   VerticalAlignment="Center"
+                                   Margin="0,10,0,0"
+                                   FontWeight="SemiBold"
+                                   Foreground="#374151" />
+                        <TextBox x:Name="PackVersionTextBox"
+                                 Grid.Row="1"
+                                 Grid.Column="1"
+                                 Width="240"
+                                 HorizontalAlignment="Left"
+                                 Margin="0,10,0,0"
+                                 ToolTip="写入 manifest 的 packVersion，也是服务器模式发布时的目标版本号；内容变化时应更新。" />
+                        <TextBlock Grid.Row="1"
+                                   Grid.Column="2"
+                                   Text="例如 4.1.12"
+                                   Margin="10,10,0,0"
+                                   VerticalAlignment="Center"
+                                   Foreground="#9CA3AF"
+                                   FontSize="12" />
+
+                        <TextBlock x:Name="OutputManifestLabel"
+                                   Grid.Row="2"
+                                   Grid.Column="0"
+                                   Text="输出 manifest"
+                                   VerticalAlignment="Center"
+                                   Margin="0,10,0,0"
+                                   FontWeight="SemiBold"
+                                   Foreground="#374151" />
+                        <TextBox x:Name="OutputManifestPathTextBox"
+                                 Grid.Row="2"
+                                 Grid.Column="1"
+                                 Margin="0,10,10,0"
+                                 ToolTip="建议放在发布目录内；扫描时该文件会被自动排除。" />
+                        <Button x:Name="BrowseOutputButton"
+                                Grid.Row="2"
+                                Grid.Column="2"
+                                Content="另存为…"
+                                Margin="0,10,0,0"
+                                Click="BrowseOutputButton_Click" />
+
+                        <TextBlock x:Name="OldDirectoryLabel"
+                                   Grid.Row="3"
+                                   Grid.Column="0"
+                                   Text="基准目录"
+                                   VerticalAlignment="Center"
+                                   Margin="0,10,0,0"
+                                   FontWeight="SemiBold"
+                                   Foreground="#374151" />
+                        <TextBox x:Name="OldDirectoryTextBox"
+                                 Grid.Row="3"
+                                 Grid.Column="1"
+                                 Margin="0,10,10,0"
+                                 ToolTip="旧版本的发布目录；与上面的发布目录（新版本）对比，列出新增/修改/删除的文件。" />
+                        <Button x:Name="BrowseOldDirectoryButton"
+                                Grid.Row="3"
+                                Grid.Column="2"
+                                Content="浏览…"
+                                Margin="0,10,0,0"
+                                Click="BrowseOldDirectoryButton_Click" />
+
+                        <TextBlock x:Name="DiffOutputLabel"
+                                   Grid.Row="4"
+                                   Grid.Column="0"
+                                   Text="差异包输出"
+                                   VerticalAlignment="Center"
+                                   Margin="0,10,0,0"
+                                   FontWeight="SemiBold"
+                                   Foreground="#374151" />
+                        <TextBox x:Name="DiffOutputPathTextBox"
+                                 Grid.Row="4"
+                                 Grid.Column="1"
+                                 Margin="0,10,10,0"
+                                 ToolTip="差异包 ZIP 的输出路径；包含所有新增/修改文件，并在元数据中记录删除清单。" />
+                        <Button x:Name="BrowseDiffOutputButton"
+                                Grid.Row="4"
+                                Grid.Column="2"
+                                Content="另存为…"
+                                Margin="0,10,0,0"
+                                Click="BrowseDiffOutputButton_Click" />
+
+                        <TextBlock x:Name="ServerUrlLabel"
+                                   Grid.Row="5"
+                                   Grid.Column="0"
+                                   Text="服务器地址"
+                                   VerticalAlignment="Center"
+                                   Margin="0,10,0,0"
+                                   FontWeight="SemiBold"
+                                   Foreground="#374151"
+                                   Visibility="Collapsed" />
+                        <TextBox x:Name="ServerUrlTextBox"
+                                 Grid.Row="5"
+                                 Grid.Column="1"
+                                 Margin="0,10,10,0"
+                                 Visibility="Collapsed"
+                                 ToolTip="MCPackUpdater 发布服务器地址，例如 http://192.168.5.177:8080；也可以直接粘贴 admin 或 manifest 地址。" />
+                        <TextBlock x:Name="ServerUrlHint"
+                                   Grid.Row="5"
+                                   Grid.Column="2"
+                                   Text="例如 http://192.168.5.177:8080"
+                                   Margin="10,10,0,0"
+                                   VerticalAlignment="Center"
+                                   Foreground="#9CA3AF"
+                                   FontSize="12"
+                                   Visibility="Collapsed" />
+
+                        <TextBlock x:Name="AdminLabel"
+                                   Grid.Row="6"
+                                   Grid.Column="0"
+                                   Text="管理账号"
+                                   VerticalAlignment="Center"
+                                   Margin="0,10,0,0"
+                                   FontWeight="SemiBold"
+                                   Foreground="#374151"
+                                   Visibility="Collapsed" />
+                        <StackPanel x:Name="AdminAccountPanel"
+                                    Grid.Row="6"
+                                    Grid.Column="1"
+                                    Grid.ColumnSpan="2"
+                                    Orientation="Horizontal"
+                                    Margin="0,10,0,0"
+                                    Visibility="Collapsed">
+                            <TextBox x:Name="AdminUsernameTextBox"
+                                     Width="200"
+                                     ToolTip="管理后台用户名（HTTP Basic 认证），默认 admin。" />
+                            <TextBlock Text="密码"
+                                       VerticalAlignment="Center"
+                                       Margin="12,0,6,0"
+                                       Foreground="#6B7280" />
+                            <PasswordBox x:Name="AdminPasswordBox"
+                                         Width="200"
+                                         MinHeight="34"
+                                         Padding="9,6"
+                                         Background="White"
+                                         BorderBrush="#D1D5DB"
+                                         BorderThickness="1"
+                                         VerticalContentAlignment="Center"
+                                         ToolTip="管理后台密码；出于安全考虑不会保存到本地设置文件，每次启动后需重新填写。" />
+                        </StackPanel>
+                    </Grid>
                 </Grid>
             </Border>
 

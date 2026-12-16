@@ -50,6 +50,60 @@ public partial class MainWindow : Window
                 Path.GetFullPath(SourceDirectoryTextBox.Text),
                 "manifest.json");
         }
+
+        if (settings.ServerMode)
+        {
+            ServerModeRadioButton.IsChecked = true;
+        }
+        else
+        {
+            LocalModeRadioButton.IsChecked = true;
+        }
+
+        ApplyMode();
+    }
+
+    private bool IsServerMode => ServerModeRadioButton.IsChecked == true;
+
+    private void ModeRadioButton_Checked(object sender, RoutedEventArgs e)
+    {
+        ApplyMode();
+    }
+
+    private void ApplyMode()
+    {
+        if (PublishServerButton is null || ServerUrlTextBox is null)
+        {
+            return;
+        }
+
+        var serverMode = IsServerMode;
+
+        SetVisible(OutputManifestLabel, !serverMode);
+        SetVisible(OutputManifestPathTextBox, !serverMode);
+        SetVisible(BrowseOutputButton, !serverMode);
+        SetVisible(OldDirectoryLabel, !serverMode);
+        SetVisible(OldDirectoryTextBox, !serverMode);
+        SetVisible(BrowseOldDirectoryButton, !serverMode);
+        SetVisible(DiffOutputLabel, !serverMode);
+        SetVisible(DiffOutputPathTextBox, !serverMode);
+        SetVisible(BrowseDiffOutputButton, !serverMode);
+
+        SetVisible(ServerUrlLabel, serverMode);
+        SetVisible(ServerUrlTextBox, serverMode);
+        SetVisible(ServerUrlHint, serverMode);
+        SetVisible(AdminLabel, serverMode);
+        SetVisible(AdminAccountPanel, serverMode);
+
+        SetVisible(PublishServerButton, serverMode);
+        SetVisible(DiffButton, !serverMode);
+        SetVisible(VerifyButton, !serverMode);
+        SetVisible(GenerateButton, !serverMode);
+    }
+
+    private static void SetVisible(UIElement element, bool visible)
+    {
+        element.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private sealed record InputSnapshot(
@@ -1078,6 +1132,7 @@ public partial class MainWindow : Window
             DiffOutputPath = DiffOutputPathTextBox.Text.Trim(),
             ServerUrl = ServerUrlTextBox.Text.Trim(),
             AdminUsername = AdminUsernameTextBox.Text.Trim(),
+            ServerMode = IsServerMode,
             ExcludePatterns = ExcludePatternsTextBox.Text,
         }.Save();
     }

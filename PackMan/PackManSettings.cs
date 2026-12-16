@@ -27,6 +27,8 @@ internal sealed class PackManSettings
 
     public string AdminUsername { get; set; } = string.Empty;
 
+    public bool ServerMode { get; set; }
+
     public string ExcludePatterns { get; set; } = DefaultExcludeText;
 
     public static string DefaultExcludeText =>
