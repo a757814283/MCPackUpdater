@@ -19,6 +19,10 @@ internal sealed class PackManSettings
 
     public string OutputManifestPath { get; set; } = string.Empty;
 
+    public string OldDirectory { get; set; } = string.Empty;
+
+    public string DiffOutputPath { get; set; } = string.Empty;
+
     public string ExcludePatterns { get; set; } = DefaultExcludeText;
 
     public static string DefaultExcludeText =>

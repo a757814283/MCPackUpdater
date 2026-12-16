@@ -117,6 +117,17 @@ public sealed record DraftDirectoryDto(
     IReadOnlyList<string> Directories,
     IReadOnlyList<DraftEntryDto> Files);
 
+public sealed record DraftImportSummary(
+    int Added,
+    int Updated,
+    int Deleted,
+    int MissingDeletes);
+
+public sealed record DraftImportResponse(
+    DraftStatusDto Draft,
+    bool DraftCreated,
+    DraftImportSummary Summary);
+
 public sealed record RollbackReleaseResponse(
     string Version,
     string PreviousVersion,

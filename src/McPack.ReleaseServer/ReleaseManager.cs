@@ -1227,6 +1227,384 @@ public sealed class ReleaseManager
     }
 
     /// <summary>
+    /// 把差异包（PackMan 生成的只包含新增/修改文件及删除清单的 ZIP）导入草稿：
+    /// 当前没有草稿时先复制 latest 创建草稿，再把压缩包内文件覆盖到草稿上并应用删除清单。
+    /// 导入后仍需通过 PublishDraftAsync 发布草稿成为新版本。
+    /// </summary>
+    public async Task<DraftImportResponse> ImportDraftPackageAsync(
+        Stream zipStream,
+        long? contentLength,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(zipStream);
+        await InitializeAsync(cancellationToken).ConfigureAwait(false);
+
+        if (contentLength is long declaredLength && declaredLength > _options.MaxUploadBytes)
+        {
+            throw new ReleaseValidationException(
+                $"上传文件超过大小上限 {_options.MaxUploadBytes} 字节。");
+        }
+
+        var operationId = Guid.NewGuid().ToString("N");
+        var tempZipPath = Path.Combine(_uploadsRoot, operationId + ".zip");
+        var stagingPath = Path.Combine(_overridesRoot, ".mcpack-staging-" + operationId);
+
+        try
+        {
+            await CopyUploadToFileAsync(
+                    zipStream,
+                    tempZipPath,
+                    _options.MaxUploadBytes,
+                    cancellationToken)
+                .ConfigureAwait(false);
+
+            await ZipReleaseExtractor.ExtractAsync(
+                    tempZipPath,
+                    stagingPath,
+                    _options.MaxExtractedBytes,
+                    _options.MaxFileCount,
+                    cancellationToken)
+                .ConfigureAwait(false);
+
+            // 差异包元数据（删除清单）只由服务端消费，不写入草稿。
+            var metadataPath = Path.Combine(stagingPath, DiffPackage.MetadataFileName);
+            var deletions = new List<string>();
+            if (File.Exists(metadataPath))
+            {
+                DiffPackageMetadata metadata;
+                try
+                {
+                    var metadataBytes = await File.ReadAllBytesAsync(metadataPath, cancellationToken)
+                        .ConfigureAwait(false);
+                    metadata = DiffPackageMetadata.Deserialize(metadataBytes);
+                }
+                catch (Exception exception) when (exception is JsonException or InvalidDataException or IOException)
+                {
+                    throw new ReleaseValidationException("差异包元数据无法解析：" + exception.Message);
+                }
+
+                File.Delete(metadataPath);
+                deletions = NormalizeDeletionPaths(metadata.Deleted);
+            }
+
+            // 根目录 manifest.json 在发布草稿时会重新生成，不参与覆盖。
+            TryDeleteFile(Path.Combine(stagingPath, RootManifestFileName));
+
+            var overlayFiles = new List<(string RelativePath, string FullPath, long Size)>();
+            var enumerationOptions = new EnumerationOptions
+            {
+                RecurseSubdirectories = true,
+                IgnoreInaccessible = false,
+                AttributesToSkip = FileAttributes.ReparsePoint,
+                ReturnSpecialDirectories = false,
+            };
+
+            foreach (var file in Directory.EnumerateFiles(stagingPath, "*", enumerationOptions))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var relativePath = ManifestPath.ToPosixRelative(Path.GetRelativePath(stagingPath, file));
+                overlayFiles.Add((relativePath, file, new FileInfo(file).Length));
+            }
+
+            overlayFiles.Sort((left, right) =>
+                StringComparer.Ordinal.Compare(left.RelativePath, right.RelativePath));
+
+            if (overlayFiles.Count == 0 && deletions.Count == 0)
+            {
+                throw new ReleaseValidationException("差异包内没有可导入的文件或删除项。");
+            }
+
+            var overlayPaths = new HashSet<string>(
+                overlayFiles.Select(file => file.RelativePath),
+                StringComparer.OrdinalIgnoreCase);
+            foreach (var deletion in deletions)
+            {
+                if (overlayPaths.Contains(deletion))
+                {
+                    throw new ReleaseValidationException($"差异包删除清单与文件清单冲突：{deletion}");
+                }
+            }
+
+            await _publishLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                if (!Directory.Exists(_latestRoot))
+                {
+                    throw new ReleaseConflictException("latest 目录不存在，无法创建草稿。请先发布一个版本。");
+                }
+
+                var draftCreated = false;
+                if (!Directory.Exists(_draftRoot))
+                {
+                    string currentVersion;
+                    lock (_stateLock)
+                    {
+                        currentVersion = _state.CurrentVersion?.Trim() ?? string.Empty;
+                    }
+
+                    if (!IsValidVersionName(currentVersion))
+                    {
+                        throw new ReleaseConflictException("无法确定当前 latest 的版本号，无法创建草稿。");
+                    }
+
+                    var tempDraftPath = Path.Combine(_overridesRoot, ".mcpack-draft-" + operationId);
+                    try
+                    {
+                        CopyDirectoryContents(_latestRoot, tempDraftPath, cancellationToken);
+                        Directory.Move(tempDraftPath, _draftRoot);
+                    }
+                    catch
+                    {
+                        TryDeleteDirectory(tempDraftPath);
+                        throw;
+                    }
+
+                    try
+                    {
+                        await WriteJsonAsync(
+                                _draftStateFilePath,
+                                new DraftMetadata
+                                {
+                                    BaseVersion = currentVersion,
+                                    CreatedAt = DateTimeOffset.UtcNow,
+                                },
+                                cancellationToken)
+                            .ConfigureAwait(false);
+                    }
+                    catch (Exception exception)
+                    {
+                        _logger.LogWarning(
+                            exception,
+                            "Failed to write draft metadata {Path}; draft is still usable.",
+                            _draftStateFilePath);
+                    }
+
+                    draftCreated = true;
+                }
+
+                int added;
+                int updated;
+                int deleted;
+                int missingDeletes;
+                try
+                {
+                    ApplyDraftOverlay(
+                        overlayFiles,
+                        deletions,
+                        out added,
+                        out updated,
+                        out deleted,
+                        out missingDeletes,
+                        cancellationToken);
+                }
+                catch
+                {
+                    if (draftCreated)
+                    {
+                        TryDeleteDirectory(_draftRoot);
+                        TryDeleteFile(_draftStateFilePath);
+                    }
+
+                    throw;
+                }
+
+                _logger.LogInformation(
+                    "Imported diff package into draft: createdDraft={CreatedDraft}, added={Added}, updated={Updated}, deleted={Deleted}, missingDeletes={MissingDeletes}",
+                    draftCreated,
+                    added,
+                    updated,
+                    deleted,
+                    missingDeletes);
+
+                return new DraftImportResponse(
+                    GetDraftStatusCore(),
+                    draftCreated,
+                    new DraftImportSummary(added, updated, deleted, missingDeletes));
+            }
+            finally
+            {
+                _publishLock.Release();
+            }
+        }
+        finally
+        {
+            TryDeleteFile(tempZipPath);
+            TryDeleteDirectory(stagingPath);
+        }
+    }
+
+    private static List<string> NormalizeDeletionPaths(IEnumerable<string>? rawPaths)
+    {
+        var result = new List<string>();
+        if (rawPaths is null)
+        {
+            return result;
+        }
+
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var raw in rawPaths)
+        {
+            var normalized = (raw ?? string.Empty).Trim().Replace('\\', '/');
+            if (!ManifestPath.TryValidate(normalized, out var reason))
+            {
+                throw new ReleaseValidationException(
+                    $"差异包删除清单包含不合法路径：{raw}（{reason}）");
+            }
+
+            if (string.Equals(normalized, RootManifestFileName, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new ReleaseValidationException("差异包删除清单不能包含根目录 manifest.json。");
+            }
+
+            if (seen.Add(normalized))
+            {
+                result.Add(normalized);
+            }
+        }
+
+        return result;
+    }
+
+    private void ApplyDraftOverlay(
+        IReadOnlyList<(string RelativePath, string FullPath, long Size)> overlayFiles,
+        IReadOnlyList<string> deletions,
+        out int added,
+        out int updated,
+        out int deleted,
+        out int missingDeletes,
+        CancellationToken cancellationToken)
+    {
+        added = 0;
+        updated = 0;
+        deleted = 0;
+        missingDeletes = 0;
+
+        var (draftFileCount, draftTotalBytes) = MeasureDraftFiles();
+        var pending = new List<PendingDraftOverlay>(overlayFiles.Count);
+        var newFileCount = 0;
+        var projectedBytes = draftTotalBytes;
+
+        // 先完成路径、冲突和上限校验，全部通过后再真正改动草稿。
+        foreach (var file in overlayFiles)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var targetPath = ManifestPath.ResolveUnderRoot(_draftRoot, file.RelativePath);
+            if (Directory.Exists(targetPath))
+            {
+                throw new ReleaseValidationException(
+                    $"草稿中已存在同名文件夹，无法覆盖：{file.RelativePath}");
+            }
+
+            EnsureNoFileInDraftParentChain(_draftRoot, file.RelativePath);
+
+            var targetExists = File.Exists(targetPath);
+            var existingSize = targetExists ? new FileInfo(targetPath).Length : 0;
+            if (!targetExists)
+            {
+                newFileCount++;
+            }
+
+            projectedBytes = projectedBytes - existingSize + file.Size;
+            pending.Add(new PendingDraftOverlay(
+                file.RelativePath,
+                file.FullPath,
+                targetPath,
+                targetExists));
+        }
+
+        var deletionTargets = new List<(string RelativePath, string TargetPath)>(deletions.Count);
+        foreach (var deletion in deletions)
+        {
+            deletionTargets.Add((deletion, ResolveDraftEntryPath(deletion)));
+        }
+
+        if (draftFileCount + newFileCount > _options.MaxFileCount)
+        {
+            throw new ReleaseValidationException(
+                $"导入后草稿文件数量将超过上限 {_options.MaxFileCount}。");
+        }
+
+        if (projectedBytes > _options.MaxExtractedBytes)
+        {
+            throw new ReleaseValidationException(
+                $"导入后草稿总大小将超过上限 {_options.MaxExtractedBytes} 字节。");
+        }
+
+        foreach (var item in pending)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var parent = Path.GetDirectoryName(item.TargetPath);
+            if (!string.IsNullOrEmpty(parent))
+            {
+                Directory.CreateDirectory(parent);
+            }
+
+            try
+            {
+                File.Move(item.FullPath, item.TargetPath, overwrite: true);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                throw new ReleaseValidationException(
+                    $"覆盖草稿文件失败：{item.RelativePath}（{exception.Message}）");
+            }
+
+            if (item.TargetExisted)
+            {
+                updated++;
+            }
+            else
+            {
+                added++;
+            }
+        }
+
+        foreach (var (relativePath, targetPath) in deletionTargets)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!File.Exists(targetPath))
+            {
+                missingDeletes++;
+                continue;
+            }
+
+            try
+            {
+                File.Delete(targetPath);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                throw new ReleaseValidationException(
+                    $"删除草稿文件失败：{relativePath}（{exception.Message}）");
+            }
+
+            deleted++;
+        }
+    }
+
+    private static void EnsureNoFileInDraftParentChain(string draftRoot, string relativePath)
+    {
+        var segments = relativePath.Split('/');
+        var current = draftRoot;
+        for (var index = 0; index < segments.Length - 1; index++)
+        {
+            current = Path.Combine(current, segments[index]);
+            if (File.Exists(current))
+            {
+                throw new ReleaseValidationException(
+                    $"草稿中已存在同名文件，无法创建目录：{string.Join('/', segments.Take(index + 1))}");
+            }
+        }
+    }
+
+    private sealed record PendingDraftOverlay(
+        string RelativePath,
+        string FullPath,
+        string TargetPath,
+        bool TargetExisted);
+
+    /// <summary>
     /// 把草稿直接发布为新版本：归档当前 latest，草稿目录整体换入 latest，
     /// manifest 以草稿内容重新生成，变更记录与 ZIP 发布共用同一套结构。
     /// </summary>

@@ -33,6 +33,8 @@ public partial class MainWindow : Window
             ? "1.0.0"
             : settings.PackVersion;
         OutputManifestPathTextBox.Text = settings.OutputManifestPath;
+        OldDirectoryTextBox.Text = settings.OldDirectory;
+        DiffOutputPathTextBox.Text = settings.DiffOutputPath;
         ExcludePatternsTextBox.Text = string.IsNullOrWhiteSpace(settings.ExcludePatterns)
             ? PackManSettings.DefaultExcludeText
             : settings.ExcludePatterns;
@@ -196,6 +198,303 @@ public partial class MainWindow : Window
         });
     }
 
+    private async void DiffButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isBusy)
+        {
+            return;
+        }
+
+        var oldText = OldDirectoryTextBox.Text.Trim();
+        if (string.IsNullOrWhiteSpace(oldText))
+        {
+            ShowInputError("请选择基准目录（旧版本发布目录）。");
+            OldDirectoryTextBox.Focus();
+            return;
+        }
+
+        string oldDirectory;
+        try
+        {
+            oldDirectory = ReleaseDirectoryValidator.Validate(oldText);
+        }
+        catch (Exception exception)
+        {
+            ShowInputError(exception.Message);
+            return;
+        }
+
+        OldDirectoryTextBox.Text = oldDirectory;
+
+        var input = GetInputs(requireExistingManifest: false);
+        if (input is null)
+        {
+            return;
+        }
+
+        if (AreSameDirectory(oldDirectory, input.SourceDirectory))
+        {
+            ShowInputError("基准目录和发布目录不能是同一个文件夹。");
+            return;
+        }
+
+        var outputText = DiffOutputPathTextBox.Text.Trim();
+        if (string.IsNullOrWhiteSpace(outputText))
+        {
+            if (!BrowseDiffOutputDialog())
+            {
+                return;
+            }
+
+            outputText = DiffOutputPathTextBox.Text.Trim();
+        }
+
+        string outputZipPath;
+        try
+        {
+            outputZipPath = Path.GetFullPath(outputText);
+        }
+        catch (Exception exception)
+        {
+            ShowInputError("差异包输出路径无效：" + exception.Message);
+            return;
+        }
+
+        if (Directory.Exists(outputZipPath))
+        {
+            ShowInputError("差异包输出路径是一个文件夹，请选择文件路径。");
+            return;
+        }
+
+        DiffOutputPathTextBox.Text = outputZipPath;
+
+        if (IsPathInsideDirectory(outputZipPath, input.SourceDirectory) ||
+            IsPathInsideDirectory(outputZipPath, oldDirectory))
+        {
+            var answer = MessageBox.Show(
+                this,
+                $"差异包输出位置位于发布目录或基准目录内：\n\n{outputZipPath}\n\n" +
+                "后续扫描/生成 manifest 时可能把压缩包当作发布内容分发（除非被 exclude 排除）。\n\n仍要输出到该位置吗？",
+                "确认差异包输出位置",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning,
+                MessageBoxResult.No);
+
+            if (answer != MessageBoxResult.Yes)
+            {
+                return;
+            }
+        }
+
+        await RunOperationAsync("正在对比目录并生成差异包", async cancellationToken =>
+        {
+            AppendLog($"开始对比目录。基准目录：{oldDirectory}；发布目录：{input.SourceDirectory}");
+
+            var progress = new ScanProgressReporter(Dispatcher, OnScanProgress);
+            var compareOptions = new DiffCompareOptions
+            {
+                OldDirectory = oldDirectory,
+                NewDirectory = input.SourceDirectory,
+                ExcludePatterns = input.ExcludePatterns,
+                MaxConcurrency = FileConcurrency,
+            };
+
+            var comparison = await Task.Run(
+                () => DirectoryDiff.CompareAsync(compareOptions, progress, cancellationToken),
+                cancellationToken);
+
+            _ignoreProgress = true;
+            DiffGrid.ItemsSource = comparison.Changes
+                .Select(entry => new DiffRow(
+                    DiffCategoryFor(entry.Kind),
+                    entry.RelativePath,
+                    DescribeDiff(entry)))
+                .ToArray();
+            OutputTabs.SelectedIndex = 2;
+
+            if (!comparison.HasChanges)
+            {
+                WorkProgress.IsIndeterminate = false;
+                WorkProgress.Maximum = 100;
+                WorkProgress.Value = 0;
+                StatusText.Foreground = NeutralStatusBrush;
+                StatusText.Text = "对比完成：两个目录内容一致，未生成差异包。";
+                DiffSummaryText.Foreground = NeutralStatusBrush;
+                DiffSummaryText.Text =
+                    $"两个目录内容一致（未变 {comparison.UnchangedCount} 个文件），没有生成差异包。" +
+                    $"用时 {FormatElapsed(comparison.Elapsed)}";
+
+                AppendLog(
+                    $"对比完成：两个目录内容一致（未变 {comparison.UnchangedCount} 个文件），未生成差异包。" +
+                    $"用时 {FormatElapsed(comparison.Elapsed)}。");
+                SaveSettingsSilently();
+                return;
+            }
+
+            var package = await Task.Run(
+                () => DiffPackageWriter.CreateAsync(comparison, outputZipPath, progress, cancellationToken),
+                cancellationToken);
+
+            WorkProgress.IsIndeterminate = false;
+            WorkProgress.Maximum = 100;
+            WorkProgress.Value = 100;
+            StatusText.Foreground = SuccessStatusBrush;
+            StatusText.Text =
+                $"差异包已生成：{package.PackagedFileCount} 个文件，{FormatBytes(package.ZipBytes)}。";
+            DiffSummaryText.Foreground = SuccessStatusBrush;
+            DiffSummaryText.Text =
+                $"新增 {comparison.AddedCount} · 修改 {comparison.ModifiedCount} · 删除 {comparison.DeletedCount} · " +
+                $"未变 {comparison.UnchangedCount} · 差异包包含 {package.PackagedFileCount} 个文件" +
+                $"（{FormatBytes(package.PackagedBytes)}，压缩包 {FormatBytes(package.ZipBytes)}）";
+
+            AppendLog(
+                $"对比完成：新增 {comparison.AddedCount}，修改 {comparison.ModifiedCount}，" +
+                $"删除 {comparison.DeletedCount}，未变 {comparison.UnchangedCount}。");
+            AppendLog(
+                $"差异包已写入：{package.OutputZipPath}（包含 {package.PackagedFileCount} 个新增/修改文件，" +
+                $"共 {FormatBytes(package.PackagedBytes)}，压缩包 {FormatBytes(package.ZipBytes)}，" +
+                $"用时 {FormatElapsed(package.Elapsed)}）。");
+            if (comparison.DeletedCount > 0)
+            {
+                AppendLog(
+                    $"删除清单（{comparison.DeletedCount} 项）已写入差异包元数据，Docker 端导入草稿时会同步删除这些文件。");
+            }
+
+            SaveSettingsSilently();
+        });
+    }
+
+    private void BrowseOldDirectoryButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isBusy)
+        {
+            return;
+        }
+
+        try
+        {
+            var dialog = new OpenFolderDialog
+            {
+                Title = "选择基准目录（旧版本）",
+                Multiselect = false,
+            };
+
+            var currentOld = OldDirectoryTextBox.Text.Trim();
+            var currentSource = SourceDirectoryTextBox.Text.Trim();
+            if (Directory.Exists(currentOld))
+            {
+                dialog.InitialDirectory = Path.GetFullPath(currentOld);
+            }
+            else if (Directory.Exists(currentSource))
+            {
+                dialog.InitialDirectory = Path.GetFullPath(currentSource);
+            }
+
+            if (dialog.ShowDialog(this) == true)
+            {
+                OldDirectoryTextBox.Text = dialog.FolderName;
+            }
+        }
+        catch (Exception exception)
+        {
+            ShowInputError("无法打开目录选择器：" + exception.Message);
+        }
+    }
+
+    private void BrowseDiffOutputButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isBusy)
+        {
+            return;
+        }
+
+        BrowseDiffOutputDialog();
+    }
+
+    private bool BrowseDiffOutputDialog()
+    {
+        try
+        {
+            var dialog = new SaveFileDialog
+            {
+                Title = "选择差异包输出位置",
+                Filter = "差异包 ZIP (*.zip)|*.zip|所有文件 (*.*)|*.*",
+                DefaultExt = ".zip",
+                AddExtension = true,
+                OverwritePrompt = true,
+                FileName = BuildDefaultDiffFileName(),
+            };
+
+            var current = DiffOutputPathTextBox.Text.Trim();
+            if (!string.IsNullOrWhiteSpace(current))
+            {
+                var directory = Path.GetDirectoryName(current);
+                if (!string.IsNullOrWhiteSpace(directory) && Directory.Exists(directory))
+                {
+                    dialog.InitialDirectory = directory;
+                }
+
+                var fileName = Path.GetFileName(current);
+                if (!string.IsNullOrWhiteSpace(fileName))
+                {
+                    dialog.FileName = fileName;
+                }
+            }
+            else if (Directory.Exists(SourceDirectoryTextBox.Text.Trim()))
+            {
+                var sourceFull = Path.TrimEndingDirectorySeparator(
+                    Path.GetFullPath(SourceDirectoryTextBox.Text.Trim()));
+                var parent = Path.GetDirectoryName(sourceFull);
+                dialog.InitialDirectory = !string.IsNullOrWhiteSpace(parent) && Directory.Exists(parent)
+                    ? parent
+                    : sourceFull;
+            }
+
+            if (dialog.ShowDialog(this) == true)
+            {
+                DiffOutputPathTextBox.Text = dialog.FileName;
+                return true;
+            }
+
+            return false;
+        }
+        catch (Exception exception)
+        {
+            ShowInputError("无法打开文件选择器：" + exception.Message);
+            return false;
+        }
+    }
+
+    private string BuildDefaultDiffFileName()
+    {
+        var version = PackVersionTextBox.Text.Trim();
+        if (string.IsNullOrWhiteSpace(version) ||
+            version.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
+            version.Length > 64)
+        {
+            return "diff-package.zip";
+        }
+
+        return $"diff-{version}.zip";
+    }
+
+    private static bool AreSameDirectory(string left, string right)
+    {
+        return string.Equals(
+            Path.TrimEndingDirectorySeparator(Path.GetFullPath(left)),
+            Path.TrimEndingDirectorySeparator(Path.GetFullPath(right)),
+            StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool IsPathInsideDirectory(string filePath, string directory)
+    {
+        var directoryFull = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
+        var fileFull = Path.GetFullPath(filePath);
+        return fileFull.StartsWith(
+            directoryFull + Path.DirectorySeparatorChar,
+            StringComparison.OrdinalIgnoreCase);
+    }
+
     private void BrowseSourceButton_Click(object sender, RoutedEventArgs e)
     {
         if (_isBusy)
@@ -307,6 +606,7 @@ public partial class MainWindow : Window
         ExcludePatternsTextBox.IsEnabled = false;
         GenerateButton.IsEnabled = false;
         VerifyButton.IsEnabled = false;
+        DiffButton.IsEnabled = false;
         WorkProgress.IsIndeterminate = true;
         WorkProgress.Value = 0;
         StatusText.Foreground = NeutralStatusBrush;
@@ -351,6 +651,7 @@ public partial class MainWindow : Window
             ExcludePatternsTextBox.IsEnabled = true;
             GenerateButton.IsEnabled = true;
             VerifyButton.IsEnabled = true;
+            DiffButton.IsEnabled = true;
             Mouse.OverrideCursor = null;
         }
     }
@@ -543,6 +844,30 @@ public partial class MainWindow : Window
         };
     }
 
+    private static string DiffCategoryFor(DiffChangeKind kind)
+    {
+        return kind switch
+        {
+            DiffChangeKind.Added => "新增",
+            DiffChangeKind.Modified => "修改",
+            DiffChangeKind.Deleted => "删除",
+            _ => kind.ToString(),
+        };
+    }
+
+    private static string DescribeDiff(DiffEntry entry)
+    {
+        return entry.Kind switch
+        {
+            DiffChangeKind.Added => $"新文件 · {FormatBytes(entry.NewSize)}",
+            DiffChangeKind.Modified => entry.OldSize == entry.NewSize
+                ? $"内容变化 · {FormatBytes(entry.NewSize)}"
+                : $"{FormatBytes(entry.OldSize)} → {FormatBytes(entry.NewSize)}",
+            DiffChangeKind.Deleted => $"已删除 · 原大小 {FormatBytes(entry.OldSize)}",
+            _ => string.Empty,
+        };
+    }
+
     private void SaveSettingsSilently()
     {
         try
@@ -562,6 +887,8 @@ public partial class MainWindow : Window
             SourceDirectory = SourceDirectoryTextBox.Text.Trim(),
             PackVersion = PackVersionTextBox.Text.Trim(),
             OutputManifestPath = OutputManifestPathTextBox.Text.Trim(),
+            OldDirectory = OldDirectoryTextBox.Text.Trim(),
+            DiffOutputPath = DiffOutputPathTextBox.Text.Trim(),
             ExcludePatterns = ExcludePatternsTextBox.Text,
         }.Save();
     }

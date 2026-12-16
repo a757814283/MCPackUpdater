@@ -431,6 +431,21 @@
             flex-wrap: wrap;
         }
 
+        .draft-import {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+            padding: 12px;
+            border: 1px solid #dbeafe;
+            border-radius: 8px;
+            background: #f8fbff;
+        }
+
+        .draft-import > div:first-child { flex: 1; min-width: 260px; }
+        .draft-import strong { font-size: 13px; }
+
         .breadcrumb {
             display: flex;
             flex-wrap: wrap;
@@ -606,6 +621,22 @@
                 </div>
             </div>
 
+            <div class="draft-import">
+                <div>
+                    <strong>导入差异包</strong>
+                    <div class="muted small" style="margin-top:4px">
+                        上传 PackMan 生成的差异包 ZIP。当前没有草稿时会先复制 latest 创建草稿，再把压缩包中的新增/修改文件覆盖到草稿，并按包内删除清单移除文件；当前 latest 不受影响。
+                    </div>
+                    <div id="draftImportStatus" class="file-name"></div>
+                </div>
+                <div class="row-actions" style="flex-shrink:0">
+                    <label class="button-like" for="draftImportInput">选择差异包 ZIP</label>
+                    <input id="draftImportInput" type="file" accept=".zip,application/zip" hidden>
+                    <button id="importDraftButton" class="primary" type="button" disabled>导入到草稿</button>
+                </div>
+            </div>
+            <div id="draftImportMessage" class="message"></div>
+
             <div id="draftEmpty" class="empty-state">
                 当前没有草稿。点击“从当前版本创建草稿”会把 latest 的全部文件复制一份，之后可以在这里增删文件并发布。
             </div>
@@ -763,6 +794,7 @@
             let draftStatus = null;
             let draftPath = "";
             let draftBusy = false;
+            let draftImportFile = null;
 
             const $ = (id) => document.getElementById(id);
 
@@ -957,10 +989,27 @@
 
             // ---------- 草稿文件管理 ----------
 
+            function updateDraftImportButton() {
+                $("importDraftButton").disabled = draftBusy || !draftImportFile;
+            }
+
+            function updateDraftImportStatus() {
+                $("draftImportStatus").textContent = draftImportFile
+                    ? ("已选择：" + draftImportFile.name + " · " + formatBytes(draftImportFile.size))
+                    : "";
+            }
+
+            function setDraftImportFile(file) {
+                draftImportFile = file || null;
+                updateDraftImportStatus();
+                updateDraftImportButton();
+            }
+
             function updateDraftPublishButton() {
                 const version = $("draftVersionInput").value.trim();
                 $("publishDraftButton").disabled =
                     draftBusy || !draftStatus || !draftStatus.exists || version.length === 0;
+                updateDraftImportButton();
             }
 
             function renderDraftStatus(status) {
@@ -1209,6 +1258,90 @@
                     draftBusy = false;
                     updateDraftPublishButton();
                 }
+            }
+
+            function importDraftPackage() {
+                if (draftBusy || !draftImportFile) return;
+                const hasDraft = draftStatus && draftStatus.exists;
+                const confirmText = hasDraft
+                    ? "把差异包 \"" + draftImportFile.name + "\" 覆盖到当前草稿？\n\n" +
+                      "草稿中与压缩包同路径的文件会被覆盖，删除清单中的文件会从草稿移除。当前 latest 不受影响。"
+                    : "把差异包 \"" + draftImportFile.name + "\" 导入为草稿？\n\n" +
+                      "当前没有草稿：会先把 latest 复制为草稿，再把压缩包中的文件覆盖到草稿并应用删除清单。当前 latest 不受影响。";
+                if (!confirm(confirmText)) return;
+
+                const file = draftImportFile;
+                draftBusy = true;
+                updateDraftPublishButton();
+                clearMessage($("draftImportMessage"));
+                $("draftImportStatus").textContent = "准备上传 " + file.name + "…";
+
+                const xhr = new XMLHttpRequest();
+                xhr.open("POST", "/api/draft/import", true);
+                xhr.setRequestHeader("Content-Type", "application/zip");
+                xhr.setRequestHeader(csrfHeader, "1");
+
+                xhr.upload.onprogress = (event) => {
+                    if (!event.lengthComputable) return;
+                    const percent = Math.round(event.loaded / event.total * 100);
+                    $("draftImportStatus").textContent =
+                        "上传中 " + percent + "% · " + formatBytes(event.loaded) + " / " + formatBytes(event.total);
+                };
+
+                xhr.upload.onload = () => {
+                    $("draftImportStatus").textContent = "上传完成，服务器正在创建或更新草稿…";
+                };
+
+                xhr.onload = async () => {
+                    draftBusy = false;
+
+                    let body = null;
+                    try { body = JSON.parse(xhr.responseText || "{}"); } catch (_) { }
+
+                    if (xhr.status >= 200 && xhr.status < 300) {
+                        draftImportFile = null;
+                        $("draftImportInput").value = "";
+                        updateDraftImportStatus();
+                        updateDraftPublishButton();
+
+                        const summary = (body && body.summary) || {};
+                        let text = "差异包已导入：新增 " + (summary.added || 0) +
+                            " / 覆盖更新 " + (summary.updated || 0) +
+                            " / 删除 " + (summary.deleted || 0) + "。";
+                        if (summary.missingDeletes) {
+                            text += "\n删除清单中有 " + summary.missingDeletes + " 项在草稿中不存在，已跳过。";
+                        }
+                        text += (body && body.draftCreated)
+                            ? "\n已基于当前 latest 创建草稿，请检查文件后填写新版本号发布。"
+                            : "\n已合并到现有草稿，请检查文件后填写新版本号发布。";
+                        showMessage($("draftImportMessage"), text, "ok");
+
+                        draftPath = "";
+                        await loadDraftStatus();
+                        await loadDraftDirectory("", false);
+                    } else {
+                        const detail = (body && (body.error || body.detail || body.title)) || xhr.responseText || "导入失败";
+                        updateDraftPublishButton();
+                        updateDraftImportStatus();
+                        showMessage($("draftImportMessage"), "导入差异包失败：" + detail, "error");
+                    }
+                };
+
+                xhr.onerror = () => {
+                    draftBusy = false;
+                    updateDraftPublishButton();
+                    updateDraftImportStatus();
+                    showMessage($("draftImportMessage"), "网络错误，导入失败。", "error");
+                };
+
+                xhr.onabort = () => {
+                    draftBusy = false;
+                    updateDraftPublishButton();
+                    updateDraftImportStatus();
+                    showMessage($("draftImportMessage"), "上传已取消。", "error");
+                };
+
+                xhr.send(file);
             }
 
             async function deleteDraftEntry(path, isDirectory) {
@@ -1822,6 +1955,8 @@
             $("draftVersionInput").addEventListener("input", updateDraftPublishButton);
             $("draftNewFolderButton").addEventListener("click", createDraftFolder);
             $("draftFileInput").addEventListener("change", () => uploadDraftFiles($("draftFileInput").files));
+            $("draftImportInput").addEventListener("change", () => setDraftImportFile($("draftImportInput").files[0]));
+            $("importDraftButton").addEventListener("click", importDraftPackage);
 
             $("draftDropZone").addEventListener("click", () => $("draftFileInput").click());
             $("draftDropZone").addEventListener("keydown", (event) => {

@@ -6,9 +6,9 @@
         mc:Ignorable="d"
         Title="MCPackUpdater 发布工具"
         Width="1180"
-        Height="830"
+        Height="900"
         MinWidth="1000"
-        MinHeight="700"
+        MinHeight="760"
         WindowStartupLocation="CenterScreen"
         Background="#F3F4F6"
         FontFamily="Microsoft YaHei UI"
@@ -122,6 +122,8 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="98" />
@@ -184,6 +186,42 @@
                             Content="另存为…"
                             Margin="0,10,0,0"
                             Click="BrowseOutputButton_Click" />
+
+                    <TextBlock Grid.Row="3"
+                               Grid.Column="0"
+                               Text="基准目录"
+                               VerticalAlignment="Center"
+                               Margin="0,10,0,0"
+                               FontWeight="SemiBold"
+                               Foreground="#374151" />
+                    <TextBox x:Name="OldDirectoryTextBox"
+                             Grid.Row="3"
+                             Grid.Column="1"
+                             Margin="0,10,10,0"
+                             ToolTip="旧版本的发布目录；与上面的发布目录（新版本）对比，列出新增/修改/删除的文件。" />
+                    <Button Grid.Row="3"
+                            Grid.Column="2"
+                            Content="浏览…"
+                            Margin="0,10,0,0"
+                            Click="BrowseOldDirectoryButton_Click" />
+
+                    <TextBlock Grid.Row="4"
+                               Grid.Column="0"
+                               Text="差异包输出"
+                               VerticalAlignment="Center"
+                               Margin="0,10,0,0"
+                               FontWeight="SemiBold"
+                               Foreground="#374151" />
+                    <TextBox x:Name="DiffOutputPathTextBox"
+                             Grid.Row="4"
+                             Grid.Column="1"
+                             Margin="0,10,10,0"
+                             ToolTip="差异包 ZIP 的输出路径；包含所有新增/修改文件，并在元数据中记录删除清单。" />
+                    <Button Grid.Row="4"
+                            Grid.Column="2"
+                            Content="另存为…"
+                            Margin="0,10,0,0"
+                            Click="BrowseDiffOutputButton_Click" />
                 </Grid>
             </Border>
 
@@ -310,6 +348,59 @@
                                 </DataGrid>
                             </Grid>
                         </TabItem>
+
+                        <TabItem Header="差异结果">
+                            <Grid Margin="0,10,0,0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+
+                                <TextBlock x:Name="DiffSummaryText"
+                                           Text="尚未运行目录对比。"
+                                           TextWrapping="Wrap"
+                                           Foreground="{StaticResource MutedTextBrush}"
+                                           Margin="2,0,2,10" />
+
+                                <DataGrid x:Name="DiffGrid"
+                                          Grid.Row="1"
+                                          AutoGenerateColumns="False"
+                                          IsReadOnly="True"
+                                          CanUserAddRows="False"
+                                          CanUserDeleteRows="False"
+                                          CanUserReorderColumns="False"
+                                          CanUserResizeRows="False"
+                                          SelectionMode="Single"
+                                          SelectionUnit="FullRow"
+                                          HeadersVisibility="Column"
+                                          RowHeaderWidth="0"
+                                          GridLinesVisibility="Horizontal"
+                                          HorizontalGridLinesBrush="#EEF1F5"
+                                          Background="White"
+                                          BorderThickness="0"
+                                          AlternatingRowBackground="#FAFBFC"
+                                          VerticalScrollBarVisibility="Auto">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="类别"
+                                                            Binding="{Binding Category}"
+                                                            Width="110" />
+                                        <DataGridTextColumn Header="路径"
+                                                            Binding="{Binding Path}"
+                                                            Width="250" />
+                                        <DataGridTextColumn Header="说明"
+                                                            Binding="{Binding Detail}"
+                                                            Width="*">
+                                            <DataGridTextColumn.ElementStyle>
+                                                <Style TargetType="{x:Type TextBlock}">
+                                                    <Setter Property="TextWrapping" Value="Wrap" />
+                                                    <Setter Property="Margin" Value="0,2" />
+                                                </Style>
+                                            </DataGridTextColumn.ElementStyle>
+                                        </DataGridTextColumn>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </Grid>
+                        </TabItem>
                     </TabControl>
                 </Border>
             </Grid>
@@ -340,6 +431,10 @@
                 <StackPanel Grid.Column="1"
                             Orientation="Horizontal"
                             VerticalAlignment="Center">
+                    <Button x:Name="DiffButton"
+                            Content="对比并生成差异包"
+                            Margin="0,0,10,0"
+                            Click="DiffButton_Click" />
                     <Button x:Name="VerifyButton"
                             Content="重新扫描并复查"
                             Margin="0,0,10,0"

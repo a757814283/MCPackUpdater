@@ -441,6 +441,28 @@ app.MapGet(
     });
 
 app.MapPost(
+    "/api/draft/import",
+    async (
+        HttpRequest request,
+        ReleaseManager manager,
+        ILogger<ReleaseManager> logger,
+        CancellationToken cancellationToken) =>
+    {
+        try
+        {
+            var result = await manager.ImportDraftPackageAsync(
+                request.Body,
+                request.ContentLength,
+                cancellationToken);
+            return Results.Ok(result);
+        }
+        catch (Exception exception)
+        {
+            return ApiError(logger, exception, "导入差异包失败");
+        }
+    });
+
+app.MapPost(
     "/api/draft/publish",
     async (
         string? version,

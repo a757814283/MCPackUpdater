@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\McPack.Core\McPack.Core.csproj" />
+    <ProjectReference Include="..\..\src\McPack.ReleaseServer\McPack.ReleaseServer.csproj" />
   </ItemGroup>
 
 </Project>
